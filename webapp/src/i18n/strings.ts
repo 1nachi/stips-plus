@@ -39,6 +39,7 @@ const he = {
   invalidLink: 'הקישור לא תקין',
   createFeed: 'פיד חדש', editFeed: 'עריכת פיד', feedName: 'שם הפיד', feedEmoji: 'אימוג׳י', feedTags: 'תגיות', feedExcluded: 'תגיות שלא לכלול',
   feedOrder: 'סדר', mixed: 'מעורבב', hotWindow: 'חלון חם', week: 'שבוע', month: 'חודש', unansweredOnly: 'רק ללא תשובה',
+  online: 'מחובר',
   offline: 'בלי חיבור', demoMode: 'מצב הדגמה (נתונים מקומיים)',
   language: 'שפה', appearance: 'מראה', theme: 'עיצוב', system: 'לפי המכשיר', light: 'בהיר', dark: 'כהה',
   pureBlack: 'שחור מוחלט', accent: 'צבע דגש', animations: 'אנימציות', less: 'מועטות', full: 'מלאות', none: 'ללא',
@@ -53,6 +54,7 @@ const he = {
   loading: 'טוען…', loadMore: 'טעינת עוד', endOfList: 'זה הכל לעת עתה',
   languageChanged: 'השפה השתנתה', signedOut: 'יצאתם מהחשבון', sessionExpired: 'החיבור פג. כדאי להתחבר שוב.', signInAgain: 'התחברות מחדש',
   sendFailed: 'השליחה נכשלה', newMessages: 'הודעות חדשות',
+  bioHint: 'ספרו על עצמכם בקצרה',
 } as const;
 
 export type StringKey = keyof typeof he;
@@ -96,6 +98,7 @@ const en: Record<StringKey, string> = {
   invalidLink: 'Link is not valid',
   createFeed: 'New feed', editFeed: 'Edit feed', feedName: 'Feed name', feedEmoji: 'Emoji', feedTags: 'Tags', feedExcluded: 'Excluded tags',
   feedOrder: 'Order', mixed: 'Mixed', hotWindow: 'Hot window', week: 'Week', month: 'Month', unansweredOnly: 'Unanswered only',
+  online: 'Online',
   offline: 'Offline', demoMode: 'Demo mode (local data)',
   language: 'Language', appearance: 'Appearance', theme: 'Theme', system: 'System', light: 'Light', dark: 'Dark',
   pureBlack: 'Pure black', accent: 'Accent color', animations: 'Animations', less: 'Less', full: 'Full', none: 'None',
@@ -110,6 +113,7 @@ const en: Record<StringKey, string> = {
   loading: 'Loading…', loadMore: 'Load more', endOfList: "That's all for now",
   languageChanged: 'Language changed', signedOut: 'Signed out', sessionExpired: 'Your session expired. Please sign in again.', signInAgain: 'Sign in again',
   sendFailed: 'Message failed to send', newMessages: 'New messages',
+  bioHint: 'Write a short bio about yourself',
 };
 
 export function translate(lang: Lang, key: StringKey): string {

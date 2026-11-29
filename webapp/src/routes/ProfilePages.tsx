@@ -1,14 +1,14 @@
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { profilePage, userProfile, userQuestions } from '../api/repository';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { profilePage, updateBio, userProfile, userQuestions } from '../api/repository';
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
-import { Avatar, EmptyState, ErrorState, LoadingState, Page, QuestionCard } from '../components/ui';
+import { Avatar, Chips, EmptyState, ErrorState, LoadingState, Page, QuestionCard } from '../components/ui';
 
 function Credibility({ points }: { points: number }) {
   const { t } = useSettings();
-  const level = points >= 1000 ? 'מושלם' : points >= 100 ? 'טוב מאוד' : points >= 30 ? 'טוב' : 'בתחילת הדרך';
+  const level = points >= 1000 ? 'Excellent' : points >= 100 ? 'Very good' : points >= 30 ? 'Good' : 'Getting started';
   return (
     <div className="card">
       <div className="meta"><strong>{t('credibility')}</strong><span>{points} {t('points')}</span></div>
@@ -17,15 +17,29 @@ function Credibility({ points }: { points: number }) {
   );
 }
 
+type ActivityKind = 'asked' | 'ansed' | 'pinned';
+
 function ProfileBody({ userId, own = false }: { userId: number; own?: boolean }) {
   const { t } = useSettings();
+  const client = useQueryClient();
+  const [activity, setActivity] = useState<ActivityKind>('asked');
+  const [editingBio, setEditingBio] = useState(false);
+  const [bioDraft, setBioDraft] = useState('');
   const profile = useQuery({ queryKey: ['profile', userId], queryFn: () => userProfile(userId) });
   const page = useQuery({ queryKey: ['profile-page', userId], queryFn: () => profilePage(userId) });
-  const list = useQuery({ queryKey: ['user-questions', userId], queryFn: () => userQuestions(userId) });
+  const list = useQuery({ queryKey: ['user-questions', userId, activity], queryFn: () => userQuestions(userId, activity) });
+  const bioMutation = useMutation({
+    mutationFn: (text: string) => updateBio(text),
+    onSuccess: async (_v, text) => {
+      setEditingBio(false);
+      client.setQueryData(['profile-page', userId], (old: any) => old ? { ...old, bio: text } : old);
+      await client.invalidateQueries({ queryKey: ['profile-page', userId] });
+    },
+  });
 
   if (profile.isPending || page.isPending) return <LoadingState />;
   if (profile.isError || page.isError || !profile.data || !page.data) {
-    return <ErrorState onRetry={() => { void profile.refetch(); void page.refetch(); }} />;
+    return <ErrorState error={profile.error ?? page.error} onRetry={() => { void profile.refetch(); void page.refetch(); }} />;
   }
   const user = profile.data;
   const info = page.data;
@@ -37,21 +51,45 @@ function ProfileBody({ userId, own = false }: { userId: number; own?: boolean })
   return (
     <>
       <div className="card">
-        <div className="author"><Avatar author={avatar} large /><h2>{user.nickname}</h2></div>
-        {info.bio && <p>{info.bio}</p>}
+        <div className="author"><Avatar author={avatar} large /><h2>{user.nickname}</h2>{user.online && <span className="pill">{t('online')}</span>}</div>
+        {editingBio ? (
+          <form className="form" onSubmit={(e) => { e.preventDefault(); bioMutation.mutate(bioDraft.trim()); }}>
+            <textarea aria-label={t('bio')} value={bioDraft} onChange={(e) => setBioDraft(e.target.value)} />
+            <div className="answer-actions">
+              <button className="primary-button" type="submit" disabled={bioMutation.isPending}>{t('save')}</button>
+              <button className="secondary-button" type="button" onClick={() => setEditingBio(false)}>{t('cancel')}</button>
+            </div>
+            {bioMutation.isError && <ErrorState error={bioMutation.error} />}
+          </form>
+        ) : (
+          <>
+            {info.bio ? <p>{info.bio}</p> : own && info.bioEditable && <p>{t('bioHint')}</p>}
+            {own && info.bioEditable && <button type="button" className="chip" onClick={() => { setBioDraft(info.bio ?? ''); setEditingBio(true); }}>{t('editBio')}</button>}
+          </>
+        )}
         <div className="meta">
-          <span>💬 {info.answers} {t('answers')}</span>
-          <span>❓ {info.questions} {t('questions')}</span>
+          {!info.hideStats && <span>💬 {info.answers} {t('answers')}</span>}
+          {!info.hideStats && <span>❓ {info.questions} {t('questions')}</span>}
           <span>🌷 {info.flowers} {t('flowers')}</span>
+          {!info.hideAge && info.age !== null && <span>{info.age}</span>}
         </div>
         {info.activeSince && <div className="meta">{t('memberSince')} {info.activeSince}</div>}
-        {info.customBadges.map((badge) => <span key={badge} className="pill">{badge}</span>)}
+        <div className="chips">
+          {info.badges.map((badge) => <span key={badge} className="pill">{badge}</span>)}
+          {info.customBadges.map((badge) => <span key={`c-${badge}`} className="pill">{badge}</span>)}
+        </div>
       </div>
       <Credibility points={user.points} />
       <h2 className="section-title">{t('questions')}</h2>
+      <Chips value={activity} onChange={(v) => setActivity(v as ActivityKind)} options={[
+        { value: 'asked', label: t('questions') },
+        { value: 'ansed', label: t('answers') },
+        { value: 'pinned', label: t('pins') },
+      ]} />
       {list.isPending && <LoadingState />}
-      {list.data?.length ? list.data.map((q) => <QuestionCard key={q.id} question={q} />)
-        : <EmptyState title={t('noQuestions')} hint={own ? t('noQuestionsHint') : undefined} />}
+      {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
+      {!list.isPending && !list.isError && (list.data?.length ? list.data.map((q) => <QuestionCard key={q.id} question={q} />)
+        : <EmptyState title={t('noQuestions')} hint={own ? t('noQuestionsHint') : undefined} />)}
     </>
   );
 }
@@ -91,6 +129,6 @@ export function UserProfilePage() {
   const { t } = useSettings();
   const userId = Number(id);
   return <Page title={t('profile')} back>
-    {Number.isFinite(userId) ? <ProfileBody userId={userId} /> : <ErrorState />}
+    {Number.isFinite(userId) ? <ProfileBody userId={userId} /> : <ErrorState error={undefined} />}
   </Page>;
 }
