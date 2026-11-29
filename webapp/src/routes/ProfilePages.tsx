@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { profilePage, updateBio, userProfile, userQuestions } from '../api/repository';
 import { session } from '../api/session';
@@ -97,6 +97,7 @@ function ProfileBody({ userId, own = false }: { userId: number; own?: boolean })
 export function ProfilePage() {
   const { t } = useSettings();
   const navigate = useNavigate();
+  const location = useLocation();
   const state = useSyncExternalStore(session.subscribe, session.getState);
 
   return (
@@ -116,7 +117,7 @@ export function ProfilePage() {
       ) : (
         <>
           <div className="state"><span className="glyph">◉</span><strong>{t('welcome')}</strong><span>{t('intro')}</span></div>
-          <button type="button" className="primary-button" onClick={() => navigate('/signin')}>{t('signIn')}</button>
+          <button type="button" className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button>
           <button type="button" className="secondary-button" onClick={() => navigate('/settings')}>{t('settings')}</button>
         </>
       )}

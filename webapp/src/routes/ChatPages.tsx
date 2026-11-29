@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { conversations, newerMessages, searchUsers, sendMessage, thread } from '../api/repository';
 import { session } from '../api/session';
@@ -12,6 +12,7 @@ import type { ChatMessage } from '../domain/models';
 export function ChatsPage() {
   const { t, settings } = useSettings();
   const navigate = useNavigate();
+  const location = useLocation();
   const client = useQueryClient();
   const state = useSyncExternalStore(session.subscribe, session.getState);
   const [query, setQuery] = useState('');
@@ -41,7 +42,7 @@ export function ChatsPage() {
           <span>→</span>
         </button>
       ))}
-      {!state.signedIn && <button type="button" className="primary-button" onClick={() => navigate('/signin')}>{t('signIn')}</button>}
+      {!state.signedIn && <button type="button" className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button>}
       {state.signedIn && chats.isPending && <LoadingState />}
       {state.signedIn && chats.isError && <ErrorState error={chats.error} onRetry={() => void chats.refetch()} />}
       {state.signedIn && chats.data?.length === 0 && <EmptyState title={t('noChats')} hint={t('noChatsHint')} />}
@@ -142,7 +143,7 @@ export function ConversationPage() {
     <Page title={name || t('chats')} back actions={
       <button type="button" className="icon-button" aria-label={t('profile')} onClick={() => navigate(`/user/${otherId}`)}>◉</button>
     }>
-      {!state.signedIn && <button type="button" className="primary-button" onClick={() => navigate('/signin')}>{t('signIn')}</button>}
+      {!state.signedIn && <button type="button" className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button>}
       {messages.isPending && <LoadingState />}
       {messages.isError && <ErrorState error={messages.error} onRetry={() => void messages.refetch()} />}
       {state.signedIn && !messages.isPending && !messages.isError && list.length === 0 && <EmptyState title={t('noChats')} hint={t('noChatsHint')} />}

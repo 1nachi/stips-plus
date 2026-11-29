@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
 import { ErrorState, Page } from '../components/ui';
@@ -7,6 +7,8 @@ import { ErrorState, Page } from '../components/ui';
 export function SignInPage() {
   const { t } = useSettings();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -18,7 +20,8 @@ export function SignInPage() {
     setError(false);
     try {
       await session.signIn(email, password);
-      navigate(-1);
+      if (from && from.startsWith('/')) navigate(from, { replace: true });
+      else navigate(-1);
     } catch {
       setError(true);
     } finally {

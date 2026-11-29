@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSettings } from '../state/settings';
 import { session } from '../api/session';
 import { ApiError } from '../api/errors';
@@ -168,6 +168,7 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
 export function ErrorState({ error, onRetry }: { error?: unknown; onRetry?: () => void }) {
   const { t } = useSettings();
   const navigate = useNavigate();
+  const location = useLocation();
   const auth = error instanceof ApiError && error.isAuth();
   return (
     <div className="state" role="alert">
@@ -175,7 +176,7 @@ export function ErrorState({ error, onRetry }: { error?: unknown; onRetry?: () =
       <strong>{auth ? t('sessionExpired') : t('errorTitle')}</strong>
       <span>{auth ? '' : t('errorHint')}</span>
       {auth ? (
-        <button type="button" className="secondary-button" onClick={() => navigate('/signin')}>{t('signInAgain')}</button>
+        <button type="button" className="secondary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signInAgain')}</button>
       ) : onRetry ? (
         <button type="button" className="secondary-button" onClick={onRetry}>{t('retry')}</button>
       ) : null}
@@ -186,11 +187,12 @@ export function ErrorState({ error, onRetry }: { error?: unknown; onRetry?: () =
 export function SessionExpiredBanner() {
   const { t } = useSettings();
   const navigate = useNavigate();
+  const location = useLocation();
   return (
     <div className="notice" role="status">
       <span>{t('sessionExpired')}</span>
       <div className="answer-actions">
-        <button type="button" className="primary-button" onClick={() => navigate('/signin')}>{t('signInAgain')}</button>
+        <button type="button" className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signInAgain')}</button>
         <button type="button" className="secondary-button" onClick={() => session.ackExpired()}>{t('cancel')}</button>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { answerRevisions, answers, editAnswer, hideItem, postAnswer, question, reportItem, sendFlower, setFollowing, setPinned, vote } from '../api/repository';
 import { session } from '../api/session';
@@ -14,6 +14,7 @@ export function QuestionPage() {
   const { id } = useParams();
   const questionId = Number(id);
   const navigate = useNavigate();
+  const location = useLocation();
   const client = useQueryClient();
   const { t } = useSettings();
   const state = useSyncExternalStore(session.subscribe, session.getState);
@@ -289,7 +290,7 @@ export function QuestionPage() {
           {post.isError && <ErrorState />}
         </form>
       ) : (
-        <button type="button" className="primary-button" onClick={() => navigate('/signin')}>{t('signIn')}</button>
+        <button type="button" className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button>
       )}
 
       {reportFor && (

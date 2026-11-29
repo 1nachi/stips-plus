@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSyncExternalStore } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { penPalPosts, postPenPal } from '../api/repository';
 import { session } from '../api/session';
@@ -10,6 +10,7 @@ import { AuthorLine, EmptyState, ErrorState, LoadingState, Page } from '../compo
 export function PenPalsPage() {
   const { t } = useSettings();
   const navigate = useNavigate();
+  const location = useLocation();
   const client = useQueryClient();
   const state = useSyncExternalStore(session.subscribe, session.getState);
   const [text, setText] = useState('');
@@ -37,7 +38,7 @@ export function PenPalsPage() {
           {post.isError && <ErrorState />}
         </form>
       ) : (
-        <button type="button" className="primary-button" onClick={() => navigate('/signin')}>{t('signIn')}</button>
+        <button type="button" className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button>
       )}
       {posts.isPending && <LoadingState />}
       {posts.isError && <ErrorState error={posts.error} onRetry={() => void posts.refetch()} />}

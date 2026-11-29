@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { askQuestion, galleryPhotos, suggestedTags } from '../api/repository';
 import { session } from '../api/session';
 import { useSyncExternalStore } from 'react';
@@ -10,6 +10,7 @@ import { stripEmojis } from '../domain/text';
 export function AskPage() {
   const { t } = useSettings();
   const navigate = useNavigate();
+  const location = useLocation();
   const state = useSyncExternalStore(session.subscribe, session.getState);
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState('');
@@ -39,7 +40,7 @@ export function AskPage() {
   }, [step, tags]);
 
   if (!state.signedIn) {
-    return <Page title={t('ask')} back><ErrorState /><button className="primary-button" onClick={() => navigate('/signin')}>{t('signIn')}</button></Page>;
+    return <Page title={t('ask')} back><ErrorState /><button className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button></Page>;
   }
 
   const addTag = (tag: string) => {

@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { notifications, unreadCounts } from '../api/repository';
 import { session } from '../api/session';
@@ -10,6 +10,7 @@ import { formatAgo } from '../domain/time';
 export function NotificationsPage() {
   const { t, settings } = useSettings();
   const navigate = useNavigate();
+  const location = useLocation();
   const client = useQueryClient();
   const state = useSyncExternalStore(session.subscribe, session.getState);
   const query = useQuery({ queryKey: ['notifications'], queryFn: () => notifications(), enabled: state.signedIn });
@@ -25,7 +26,7 @@ export function NotificationsPage() {
     <Page title={t('notifications')} back actions={
       <button type="button" className="icon-button" aria-label={t('refresh')} onClick={() => { void query.refetch(); void client.invalidateQueries({ queryKey: ['unread'] }); }}>⟳</button>
     }>
-      {!state.signedIn && <button type="button" className="primary-button" onClick={() => navigate('/signin')}>{t('signIn')}</button>}
+      {!state.signedIn && <button type="button" className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button>}
       {state.signedIn && counts.data && counts.data.notifications > 0 && (
         <div className="notice">{counts.data.notifications} {t('notifications')}</div>
       )}
