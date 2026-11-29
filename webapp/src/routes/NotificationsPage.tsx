@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { notifications, unreadCounts } from '../api/repository';
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
+import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
 import { formatAgo } from '../domain/time';
 
@@ -15,6 +16,7 @@ export function NotificationsPage() {
   const state = useSyncExternalStore(session.subscribe, session.getState);
   const query = useQuery({ queryKey: ['notifications'], queryFn: () => notifications(), enabled: state.signedIn });
   const counts = useQuery({ queryKey: ['unread'], queryFn: unreadCounts, enabled: state.signedIn });
+  const pull = usePullToRefresh(async () => { await Promise.all([query.refetch(), client.invalidateQueries({ queryKey: ['unread'] })]); });
 
   useEffect(() => {
     if (!state.signedIn) return;
@@ -23,7 +25,7 @@ export function NotificationsPage() {
   }, [state.signedIn]);
 
   return (
-    <Page title={t('notifications')} back actions={
+    <Page title={t('notifications')} back pull={pull} actions={
       <button type="button" className="icon-button" aria-label={t('refresh')} onClick={() => { void query.refetch(); void client.invalidateQueries({ queryKey: ['unread'] }); }}>⟳</button>
     }>
       {!state.signedIn && <button type="button" className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button>}
