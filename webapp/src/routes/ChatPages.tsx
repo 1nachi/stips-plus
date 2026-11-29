@@ -181,7 +181,7 @@ export function ConversationPage() {
             onChange={(e) => { setText(e.target.value); if (sendError) setSendError(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const draft = text.trim(); if (draft && !send.isPending) send.mutate(draft); } }} />
           <button type="submit" className="primary-button" disabled={!text.trim() || send.isPending}>{t('send')}</button>
-          {sendError && <div className="notice" role="alert">{sendError}</div>}
+          {sendError && <div className="notice" role="alert">{sendError} {text.trim() && <button type="button" className="chip" onClick={() => { const draft = text.trim(); if (draft && !send.isPending) send.mutate(draft); }}>{t('retry')}</button>}</div>}
         </form>
       )}
     </Page>

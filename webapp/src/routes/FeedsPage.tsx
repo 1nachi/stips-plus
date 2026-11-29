@@ -99,8 +99,8 @@ export function FeedsPage() {
           <div className="answer-actions">
             <button type="button" className="chip" onClick={() => setEditor(activeFeed)}>{t('editFeed')}</button>
             <button type="button" className="chip" onClick={() => { tagFeeds.remove(activeFeed.id); setSelectedFeed(null); }}>{t('delete')}</button>
-            <button type="button" className="chip" onClick={() => tagFeeds.move(activeFeed.id, -1)}>↑</button>
-            <button type="button" className="chip" onClick={() => tagFeeds.move(activeFeed.id, 1)}>↓</button>
+            <button type="button" className="chip" aria-label={t('moveUp')} onClick={() => tagFeeds.move(activeFeed.id, -1)}>↑</button>
+            <button type="button" className="chip" aria-label={t('moveDown')} onClick={() => tagFeeds.move(activeFeed.id, 1)}>↓</button>
           </div>
         </div>
       ) : (
