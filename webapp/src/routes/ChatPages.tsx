@@ -7,6 +7,7 @@ import { ApiError } from '../api/errors';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { Avatar, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
+import { linkifyText } from '../domain/text';
 import { formatAgo } from '../domain/time';
 import type { ChatMessage } from '../domain/models';
 
@@ -155,7 +156,9 @@ export function ConversationPage() {
             <div className="day-sep">{group.day}</div>
             {group.items.map((message) => (
               <div key={message.id} className={`bubble ${message.fromUserId === state.userId ? 'mine' : ''}`}>
-                {message.text}
+                <div className="rich-text">{linkifyText(message.text).map((part, i) => part.type === 'link'
+                  ? <a key={i} href={part.value} target="_blank" rel="noreferrer noopener">{part.value}</a>
+                  : <span key={i}>{part.value}</span>)}</div>
                 <span className="time">{formatAgo(message.time, Date.now(), settings.lang, settings.countSeconds)}</span>
               </div>
             ))}
