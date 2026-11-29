@@ -232,6 +232,15 @@ export function profilePage(data: unknown): ProfilePage | null {
   };
 }
 
+export function chartPoints(data: unknown): Array<{ time: number; count: number }> {
+  return (arr(asObject(data), 'chartData') ?? []).flatMap((element) => {
+    const p = asObject(element);
+    const time = parseStipsTime(str(p, 'time'));
+    if (!p || time === null) return [];
+    return [{ time, count: Math.max(0, int(p, 'actionsCount') ?? 0) }];
+  }).sort((a, b) => a.time - b.time);
+}
+
 export function homeSections(data: unknown): HomeSection[] {
   const results = arr(asObject(data), 'results') ?? [];
   const sections = new Map<string, HomeSection>();

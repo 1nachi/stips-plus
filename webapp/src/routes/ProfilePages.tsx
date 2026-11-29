@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { deleteThanks, profilePage, thanksWall, updateBio, userProfile, userQuestions, writeThanks } from '../api/repository';
+import { deleteThanks, profileChart, profilePage, thanksWall, updateBio, userProfile, userQuestions, writeThanks } from '../api/repository';
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
@@ -19,17 +19,20 @@ function Credibility({ points }: { points: number }) {
 }
 
 type ActivityKind = 'asked' | 'ansed' | 'pinned';
+type ChartKind = 'ans' | 'ask' | 'flowers';
 
 function ProfileBody({ userId, own = false }: { userId: number; own?: boolean }) {
   const { t } = useSettings();
   const client = useQueryClient();
   const [activity, setActivity] = useState<ActivityKind>('asked');
+  const [chartKind, setChartKind] = useState<ChartKind>('ans');
   const [editingBio, setEditingBio] = useState(false);
   const [bioDraft, setBioDraft] = useState('');
   const [thanksText, setThanksText] = useState('');
   const profile = useQuery({ queryKey: ['profile', userId], queryFn: () => userProfile(userId) });
   const page = useQuery({ queryKey: ['profile-page', userId], queryFn: () => profilePage(userId) });
   const list = useQuery({ queryKey: ['user-questions', userId, activity], queryFn: () => userQuestions(userId, activity) });
+  const chart = useQuery({ queryKey: ['chart', userId, chartKind], queryFn: () => profileChart(userId, chartKind) });
   const thanks = useQuery({ queryKey: ['thanks', userId], queryFn: () => thanksWall(userId, 1) });
   const writeThanksMutation = useMutation({
     mutationFn: (text: string) => writeThanks(userId, text),
@@ -91,6 +94,29 @@ function ProfileBody({ userId, own = false }: { userId: number; own?: boolean })
         </div>
       </div>
       <Credibility points={user.points} />
+
+      <h2 className="section-title">{t('chart')}</h2>
+      <Chips value={chartKind} onChange={(v) => setChartKind(v as ChartKind)} options={[
+        { value: 'ans', label: t('chartAnswers') },
+        { value: 'ask', label: t('chartQuestions') },
+        { value: 'flowers', label: t('chartFlowers') },
+      ]} />
+      {chart.isPending && <LoadingState />}
+      {chart.isError && <ErrorState error={chart.error} onRetry={() => void chart.refetch()} />}
+      {!chart.isPending && !chart.isError && (chart.data?.length ? (
+        <div className="card" aria-label={t('chart')}>
+          <div className="chart-list">
+            {chart.data.slice(-12).map((point) => (
+              <div key={`${point.time}-${point.count}`} className="chart-row">
+                <span className="meta">{new Date(point.time).toLocaleDateString()}</span>
+                <div className="chart-bar-wrap"><div className="chart-bar" style={{ width: `${Math.min(100, Math.max(6, (point.count / Math.max(1, ...chart.data!.map((p) => p.count))) * 100))}%` }} /></div>
+                <strong>{point.count}</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : <EmptyState title={t('chart')} hint={t('noChart')} />)}
+
       <h2 className="section-title">{t('questions')}</h2>
       <Chips value={activity} onChange={(v) => setActivity(v as ActivityKind)} options={[
         { value: 'asked', label: t('questions') },

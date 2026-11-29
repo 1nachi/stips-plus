@@ -127,6 +127,11 @@ export interface ThanksMessage {
   canDelete: boolean;
 }
 
+export interface ChartPoint {
+  time: number;
+  count: number;
+}
+
 export interface AppUser {
   id: number;
   points: number | null;

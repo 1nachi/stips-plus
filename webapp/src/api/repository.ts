@@ -8,14 +8,14 @@ import {
   messages as parseMessages, newId, notifications as parseNotifications, profile as parseProfile,
   profilePage as parseProfilePage, questionItem as parseQuestionItem,
   questions as parseQuestions, tags as parseTags, unreadCounts as parseUnreadCounts,
-  urlTitle, userSearch, penPals as parsePenPals, thanksMessages as parseThanksMessages,
+  urlTitle, userSearch, penPals as parsePenPals, thanksMessages as parseThanksMessages, chartPoints as parseChartPoints,
 } from '../domain/parsers';
 import type { PenPalPost } from '../domain/parsers';
 import {
   demoAnswers, demoAuthor, demoConversations, demoProfile, demoQuestions, demoQuestion,
 } from '../demo/fixtures';
 import { homeFeedOrder, parseStipsTime } from '../domain/time';
-import type { Answer, AnswerRevision, Author, ChatMessage, Conversation, HomeSection, ProfilePage, Question, StipsNotification, ThanksMessage, UnreadCounts, UserProfile } from '../domain/models';
+import type { Answer, AnswerRevision, Author, ChartPoint, ChatMessage, Conversation, HomeSection, ProfilePage, Question, StipsNotification, ThanksMessage, UnreadCounts, UserProfile } from '../domain/models';
 
 export interface FeedQuery {
   sort?: 'new' | 'hot';
@@ -401,5 +401,12 @@ export async function deleteThanks(messageId: number): Promise<void> {
   await account(() => stipsCall('omniobj', {
     restAction: 'DELETE',
     omniobj: { objType: 'thanksmsg', data: { id: messageId } },
+  }));
+}
+
+export async function profileChart(userId: number, action: 'ans' | 'ask' | 'flowers'): Promise<ChartPoint[]> {
+  if (isDemo()) return [];
+  return parseChartPoints(await stipsCall('profile.actions_chart', {
+    apiParams: { userid: userId, action },
   }));
 }

@@ -356,3 +356,8 @@ a { color: var(--md-sys-color-primary); }
 .pull-indicator { display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:.85rem; overflow:hidden; transition:height .15s ease; }
 .rich-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .rich-text a { word-break: break-word; }
+
+.chart-list { display: grid; gap: 8px; }
+.chart-row { display: grid; grid-template-columns: 92px 1fr 40px; gap: 8px; align-items: center; }
+.chart-bar-wrap { height: 10px; background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface)); border-radius: 999px; overflow: hidden; }
+.chart-bar { height: 100%; background: var(--md-sys-color-primary); border-radius: 999px; }
