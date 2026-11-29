@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { askQuestion, galleryPhotos, suggestedTags } from '../api/repository';
 import { session } from '../api/session';
 import { useSyncExternalStore } from 'react';
@@ -7,11 +8,13 @@ import { useSettings } from '../state/settings';
 import { Chips, LoadingState, Page } from '../components/ui';
 import { stripEmojis } from '../domain/text';
 import { hasRepeatedLetters } from '../domain/answerRules';
+import type { Question } from '../domain/models';
 
 export function AskPage() {
   const { t } = useSettings();
   const navigate = useNavigate();
   const location = useLocation();
+  const client = useQueryClient();
   const state = useSyncExternalStore(session.subscribe, session.getState);
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState('');
@@ -77,6 +80,21 @@ export function AskPage() {
         link: normalizedLink, photoId: cover, anonymous,
         nickname: state.nickname ?? '',
       });
+      // A freshly posted question is not always readable through omniobj GET yet. Prime its screen so the
+      // author lands on their question immediately; the normal fetch can take over once Stips has it.
+      client.setQueryData<Question>(['question', id], {
+        id, title: titleClean, body: bodyClean.trim(), topics: tags, postedAt: Date.now(),
+        answerCount: 0, pinCount: 0, channelId: 0,
+        author: {
+          nickname: state.nickname ?? '',
+          userId: anonymous ? null : state.userId, photoStamp: null, anonymous,
+          online: true, branding: null, highlightName: false, platform: false,
+        },
+        cover: cover ? { kind: 'stips', photoId: cover } : null,
+        link: normalizedLink, userPinned: false,
+        canEdit: true, canDelete: true, isOwner: true, canReport: false,
+      });
+      client.setQueryData(['answers', id], []);
       navigate(`/question/${id}`, { replace: true });
     } catch {
       setError(true);

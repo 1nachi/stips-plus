@@ -221,11 +221,20 @@ export async function profilePage(userId: number): Promise<ProfilePage> {
   return page;
 }
 
-export async function userQuestions(userId: number, kind: 'asked' | 'ansed' | 'pinned' = 'asked'): Promise<Question[]> {
+/** Own My List only. Other profiles show flower-received answers, not this parameter. */
+export async function userQuestions(_userId: number, kind: 'asked' | 'ansed' | 'pinned' = 'asked'): Promise<Question[]> {
   if (isDemo()) return demoQuestions;
   return account(async () => parseQuestions(await stipsCall('objectlist', {
-    apiParams: { method: 'ask.user_activity', for_current_user: true, filter_section_name: kind, userid: userId },
+    apiParams: { method: 'ask.user_activity', for_current_user: true, filter_section_name: kind },
   })));
+}
+
+/** Answers of a user that received a flower, shown on every profile's Activity tab. */
+export async function floweredAnswers(userId: number, page = 1): Promise<Answer[]> {
+  if (isDemo()) return demoAnswers;
+  return parseAnswers(await stipsCall('objectlist', {
+    apiParams: { method: 'ans.flower_for_user', userid: userId, page },
+  }));
 }
 
 export async function notifications(page = 1): Promise<StipsNotification[]> {
@@ -255,7 +264,8 @@ export async function conversations(page = 1): Promise<Conversation[]> {
   ));
 }
 
-export async function thread(userId: number): Promise<ChatMessage[]> {
+/** One thread page. `beforeId` null asks for the newest page; otherwise it asks for older history. */
+export async function thread(userId: number, beforeId: number | null = null): Promise<ChatMessage[]> {
   if (isDemo()) {
     const chat = demoConversations.find((c) => c.other.userId === userId) ?? demoConversations[0];
     return [
@@ -264,7 +274,9 @@ export async function thread(userId: number): Promise<ChatMessage[]> {
     ];
   }
   const data = await account(() => stipsCall('messages.from_user', {
-    apiParams: { userid: userId, msgid: 0, first_load: true },
+    apiParams: beforeId === null
+      ? { userid: userId, msgid: 0, first_load: true }
+      : { userid: userId, msgid: beforeId, history: true },
   }));
   return parseMessages(data).sort((a, b) => a.id - b.id);
 }
@@ -382,7 +394,9 @@ export async function updateBio(text: string): Promise<void> {
 }
 
 export async function thanksWall(userId: number, page = 1): Promise<ThanksMessage[]> {
-  if (isDemo()) return [];
+  if (isDemo()) return page === 1 ? [{
+    id: 1, text: 'תודה על העזרה!', time: Date.now() - 3_600_000, author: demoAuthor, canDelete: false,
+  }] : [];
   return parseThanksMessages(await stipsCall('objectlist', {
     apiParams: { objType: 'thanksmsg', userid: userId, page },
   }));

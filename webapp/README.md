@@ -8,6 +8,8 @@ This is a core MVP web rewrite: sign-in, home feed, question threads, answering,
 
 Stage 2 core parity polish includes: question edit with validation, answer deep links (`#answer-{id}`) and focus handling, notification grouping (new/earlier) with answer anchors, custom feeds (tag include/exclude, new/hot/mixed, week/month hot window, unanswered-only, reorder/edit/delete), pull-to-refresh on key screens, chat copy/retry/near-bottom auto-scroll, profile activity chart and thanks wall read/write/delete where endpoint support is confirmed, safer rich-text link rendering, and pagination guards against duplicate/empty pages.
 
+Stage 2 blocker fixes in this branch: centered profile bio with Stips' trailing quote line, avatar click opens the full `l` photo, age/badges/active time appear above the bio, other-user profiles no longer reuse the signed-in user's My List, profile tabs follow Android (`Thanks` / `Activity`) with `ans.flower_for_user` answers, thanks/chat/pen-pal lists continue past their first page, chat threads load older history and poll newer messages, and a freshly posted question opens from the author's screen even before `omniobj GET` has it ready.
+
 ## Running locally
 
 ```bash

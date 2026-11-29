@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { conversations, newerMessages, searchUsers, sendMessage, thread } from '../api/repository';
 import { session } from '../api/session';
 import { ApiError } from '../api/errors';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
+import { nextBeforeIdParam, nextPageParam, uniqueById } from '../domain/paging';
 import { Avatar, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
 import { linkifyText, sanitizeHref } from '../domain/text';
 import { formatAgo } from '../domain/time';
@@ -23,7 +24,17 @@ export function ChatsPage() {
     queryFn: () => searchUsers(query),
     enabled: query.trim().length > 1,
   });
-  const chats = useQuery({ queryKey: ['conversations'], queryFn: () => conversations(), enabled: state.signedIn });
+  const chats = useInfiniteQuery({
+    queryKey: ['conversations'],
+    queryFn: ({ pageParam }) => conversations(pageParam),
+    enabled: state.signedIn,
+    initialPageParam: 1,
+    getNextPageParam: (last, all, pageParam) => {
+      const ids = (pages: typeof all) => pages.map((page) => page.map((chat) => ({ id: chat.other.userId ?? 0 })));
+      return nextPageParam(last.map((chat) => ({ id: chat.other.userId ?? 0 })), ids(all), pageParam, 1);
+    },
+  });
+  const chatItems = uniqueById((chats.data?.pages.flat() ?? []).map((chat) => ({ ...chat, id: chat.other.userId ?? 0 })));
   const pull = usePullToRefresh(async () => { await Promise.all([chats.refetch(), client.invalidateQueries({ queryKey: ['unread'] })]); });
 
   useEffect(() => {
@@ -48,8 +59,8 @@ export function ChatsPage() {
       {!state.signedIn && <button type="button" className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button>}
       {state.signedIn && chats.isPending && <LoadingState />}
       {state.signedIn && chats.isError && <ErrorState error={chats.error} onRetry={() => void chats.refetch()} />}
-      {state.signedIn && chats.data?.length === 0 && <EmptyState title={t('noChats')} hint={t('noChatsHint')} />}
-      {chats.data?.map((chat) => chat.other.userId && (
+      {state.signedIn && !chats.isPending && !chats.isError && chatItems.length === 0 && <EmptyState title={t('noChats')} hint={t('noChatsHint')} />}
+      {chatItems.map((chat) => chat.other.userId && (
         <Link key={chat.other.userId} className="list-row"
           to={`/conversation/${chat.other.userId}?name=${encodeURIComponent(chat.other.nickname)}`}>
           <Avatar author={chat.other} />
@@ -61,6 +72,11 @@ export function ChatsPage() {
           {chat.unread > 0 && <span className="badge-dot">{chat.unread}</span>}
         </Link>
       ))}
+      {chats.hasNextPage && (
+        <button type="button" className="secondary-button" onClick={() => void chats.fetchNextPage()}>
+          {chats.isFetchingNextPage ? t('loading') : t('loadMore')}
+        </button>
+      )}
     </Page>
   );
 }
@@ -73,28 +89,52 @@ export function ConversationPage() {
   const navigate = useNavigate();
   const state = useSyncExternalStore(session.subscribe, session.getState);
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const name = searchParams.get('name') ?? '';
   const [text, setText] = useState('');
   const [sendError, setSendError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [afterId, setAfterId] = useState(0);
+  const [pending, setPending] = useState<ChatMessage[]>([]);
+  const [sent, setSent] = useState<ChatMessage[]>([]);
   const logRef = useRef<HTMLDivElement | null>(null);
   const nearBottomRef = useRef(true);
-  const messages = useQuery({
-    queryKey: ['thread', otherId],
-    queryFn: async () => {
-      const existing = client.getQueryData<ChatMessage[]>(['thread', otherId]) ?? [];
-      if (existing.length > 0) {
-        const afterId = existing[existing.length - 1]?.id ?? 0;
-        const incoming = await newerMessages(otherId, afterId);
-        if (incoming.length === 0) return existing;
-        const seen = new Set(existing.map((m) => m.id));
-        return [...existing, ...incoming.filter((m) => !seen.has(m.id))].sort((a, b) => a.id - b.id);
-      }
-      return thread(otherId);
-    },
-    enabled: Number.isFinite(otherId) && state.signedIn,
+  const restoreScrollRef = useRef<number | null>(null);
+
+  const enabled = Number.isFinite(otherId) && state.signedIn;
+  const history = useInfiniteQuery({
+    queryKey: ['thread-history', otherId],
+    queryFn: ({ pageParam }) => thread(otherId, pageParam),
+    enabled,
+    initialPageParam: null as number | null,
+    getNextPageParam: (last, all) => nextBeforeIdParam(last, all, 1),
+  });
+  const newer = useQuery({
+    queryKey: ['thread-new', otherId, afterId],
+    queryFn: () => newerMessages(otherId, afterId),
+    enabled: enabled && afterId > 0,
     refetchInterval: 3_000,
   });
+
+  const historyItems = uniqueById(history.data?.pages.flat() ?? []);
+  useEffect(() => {
+    setAfterId(0);
+    setPending([]);
+    setSent([]);
+    nearBottomRef.current = true;
+  }, [otherId]);
+
+  useEffect(() => {
+    const latest = Math.max(0, ...historyItems.map((message) => message.id), ...(newer.data ?? []).map((message) => message.id));
+    setAfterId((current) => Math.max(current, latest));
+  }, [historyItems, newer.data]);
+
+  const list = useMemo(() => {
+    const confirmed = uniqueById([...historyItems, ...(newer.data ?? [])]).sort((a, b) => a.id - b.id);
+    const pendingFresh = pending.filter((message) => !confirmed.some((item) => item.id === message.id));
+    const sentFresh = sent.filter((message) => !confirmed.some((item) => item.id === message.id));
+    return [...confirmed, ...sentFresh, ...pendingFresh];
+  }, [historyItems, newer.data, pending, sent]);
 
   useEffect(() => {
     if (state.signedIn) void client.invalidateQueries({ queryKey: ['unread'] });
@@ -102,24 +142,28 @@ export function ConversationPage() {
 
   const send = useMutation({
     mutationFn: (draft: string) => sendMessage(otherId, draft),
-    onMutate: async (draft) => {
+    onMutate: (draft) => {
       setSendError(null);
-      await client.cancelQueries({ queryKey: ['thread', otherId] });
-      const previous = client.getQueryData<ChatMessage[]>(['thread', otherId]);
       const tempId = -Date.now();
-      const temp: ChatMessage = { id: tempId, text: draft, time: Date.now(), fromUserId: state.userId, toUserId: otherId };
-      client.setQueryData<ChatMessage[]>(['thread', otherId], (old = []) => [...old, temp]);
+      setPending((old) => [...old, {
+        id: tempId, text: draft, time: Date.now(), fromUserId: state.userId, toUserId: otherId,
+      }]);
       setText('');
-      return { previous, tempId };
+      nearBottomRef.current = true;
+      return { tempId, draft };
     },
-    onError: (error, draft, ctx) => {
-      if (ctx?.previous) client.setQueryData(['thread', otherId], ctx.previous);
-      setText(draft);
+    onError: (error, _draft, ctx) => {
+      if (ctx?.tempId) setPending((old) => old.filter((message) => message.id !== ctx.tempId));
+      setText(ctx?.draft ?? '');
       setSendError(error instanceof ApiError && error.isAuth() ? t('sessionExpired') : t('sendFailed'));
     },
-    onSuccess: (newId, _draft, ctx) => {
-      if (newId && ctx?.tempId) {
-        client.setQueryData<ChatMessage[]>(['thread', otherId], (old = []) => old.map((m) => m.id === ctx.tempId ? { ...m, id: newId } : m));
+    onSuccess: (newId, draft, ctx) => {
+      if (ctx?.tempId) setPending((old) => old.filter((message) => message.id !== ctx.tempId));
+      if (newId) {
+        setSent((old) => [...old, {
+          id: newId, text: draft, time: Date.now(), fromUserId: state.userId, toUserId: otherId,
+        }]);
+        setAfterId((current) => Math.max(current, newId));
       }
     },
     onSettled: () => {
@@ -128,12 +172,18 @@ export function ConversationPage() {
     },
   });
 
-  const list = messages.data ?? [];
   useEffect(() => {
     const el = logRef.current;
     if (!el || !nearBottomRef.current) return;
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   }, [list.length, otherId]);
+
+  useEffect(() => {
+    const el = logRef.current;
+    if (!el || restoreScrollRef.current === null) return;
+    el.scrollTop = el.scrollHeight - restoreScrollRef.current;
+    restoreScrollRef.current = null;
+  }, [historyItems.length]);
 
   const grouped = useMemo(() => {
     const result: { day: string; items: ChatMessage[] }[] = [];
@@ -146,14 +196,27 @@ export function ConversationPage() {
     return result;
   }, [list, settings.lang]);
 
+  function loadEarlier() {
+    const el = logRef.current;
+    if (el) restoreScrollRef.current = el.scrollHeight - el.scrollTop;
+    nearBottomRef.current = false;
+    void history.fetchNextPage();
+  }
+
   return (
     <Page title={name || t('chats')} back actions={
       <button type="button" className="icon-button" aria-label={t('profile')} onClick={() => navigate(`/user/${otherId}`)}>◉</button>
     }>
       {!state.signedIn && <button type="button" className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button>}
-      {messages.isPending && <LoadingState />}
-      {messages.isError && <ErrorState error={messages.error} onRetry={() => void messages.refetch()} />}
-      {state.signedIn && !messages.isPending && !messages.isError && list.length === 0 && <EmptyState title={t('noChats')} hint={t('noChatsHint')} />}
+      {history.isPending && <LoadingState />}
+      {history.isError && <ErrorState error={history.error} onRetry={() => void history.refetch()} />}
+      {newer.isError && <div className="notice" role="alert">{t('errorTitle')}</div>}
+      {state.signedIn && !history.isPending && !history.isError && list.length === 0 && <EmptyState title={t('noChats')} hint={t('noChatsHint')} />}
+      {history.hasNextPage && (
+        <button type="button" className="secondary-button" onClick={loadEarlier}>
+          {history.isFetchingNextPage ? t('loading') : t('loadEarlier')}
+        </button>
+      )}
       <div className="chat-log" ref={logRef} aria-live="polite" onScroll={() => {
         const el = logRef.current; if (!el) return;
         nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
@@ -189,4 +252,3 @@ export function ConversationPage() {
     </Page>
   );
 }
-

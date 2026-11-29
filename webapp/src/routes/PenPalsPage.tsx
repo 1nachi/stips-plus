@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useSyncExternalStore } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { penPalPosts, postPenPal } from '../api/repository';
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
+import { nextPageParam, uniqueById } from '../domain/paging';
 import { AuthorLine, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
 
 export function PenPalsPage() {
@@ -14,7 +15,13 @@ export function PenPalsPage() {
   const client = useQueryClient();
   const state = useSyncExternalStore(session.subscribe, session.getState);
   const [text, setText] = useState('');
-  const posts = useQuery({ queryKey: ['penpals'], queryFn: () => penPalPosts() });
+  const posts = useInfiniteQuery({
+    queryKey: ['penpals'],
+    queryFn: ({ pageParam }) => penPalPosts(pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last, all, pageParam) => nextPageParam(last, all, pageParam, 1),
+  });
+  const items = uniqueById(posts.data?.pages.flat() ?? []);
   const post = useMutation({
     mutationFn: () => postPenPal(text),
     onSuccess: () => {
@@ -42,10 +49,10 @@ export function PenPalsPage() {
       )}
       {posts.isPending && <LoadingState />}
       {posts.isError && <ErrorState error={posts.error} onRetry={() => void posts.refetch()} />}
-      {!posts.isPending && !posts.isError && (posts.data ?? []).length === 0 && (
+      {!posts.isPending && !posts.isError && items.length === 0 && (
         <EmptyState title={t('penPals')} hint={t('penPalHint')} />
       )}
-      {(posts.data ?? []).map((item) => (
+      {items.map((item) => (
         <article key={item.id} className="card">
           <div className="meta"><AuthorLine author={item.author} time={item.time} /></div>
           <p>{item.text}</p>
@@ -56,6 +63,11 @@ export function PenPalsPage() {
           )}
         </article>
       ))}
+      {posts.hasNextPage && (
+        <button type="button" className="secondary-button" onClick={() => void posts.fetchNextPage()}>
+          {posts.isFetchingNextPage ? t('loading') : t('loadMore')}
+        </button>
+      )}
     </Page>
   );
 }

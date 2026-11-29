@@ -96,7 +96,8 @@ export function questions(data: unknown): Question[] {
 }
 
 export function questionItem(data: unknown): Question | null {
-  return question(obj(data, 'omniOmniObj'));
+  // omniobj GET wraps an existing question in omniOmniObj. A just-posted question can come back as the bare item.
+  return question(obj(data, 'omniOmniObj') ?? data);
 }
 
 export function answer(element: unknown): Answer | null {
@@ -211,7 +212,8 @@ export function profilePage(data: unknown): ProfilePage | null {
   const page = obj(d, 'user_profile_page');
   const bio = text(obj(page, 'data'), 'text_status')?.trim() || text(d, 'profile_quote')?.trim() || null;
   const badges = arr(d, 'badges') ?? [];
-  const names = badges.map((b) => str(asObject(b), 'name')?.trim()).filter((n): n is string => !!n);
+  // custom_rank has its own readable label; never show the raw code as a badge.
+  const names = badges.map((b) => str(asObject(b), 'name')?.trim()).filter((n): n is string => !!n && n !== 'custom_rank');
   const age = int(d, 'age');
   return {
     questions: int(d, 'questions') ?? 0,
@@ -414,11 +416,12 @@ export function thanksMessages(data: unknown): Array<{ id: number; text: string;
     const id = long(d, 'id');
     if (!item || !d || id === null) return [];
     const perms = obj(obj(item, 'meta'), 'permissions');
+    const extra = obj(item, 'extra');
     return [{
       id,
       text: text(d, 'msg')?.trim() ?? '',
       time: parseStipsTime(str(d, 'time')),
-      author: author(obj(item, 'extra')?.item_profile as Record<string, unknown> | undefined, null, false),
+      author: author(obj(extra, 'item_profile') ?? extra, null, false),
       canDelete: bool(perms, 'deleteWithoutMsg') === true || bool(perms, 'delete') === true,
     }];
   });

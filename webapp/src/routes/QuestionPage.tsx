@@ -51,7 +51,10 @@ export function QuestionPage() {
     enabled: historyFor !== null,
   });
 
-  const q = useQuery({ queryKey: ['question', questionId], queryFn: () => question(questionId), enabled: Number.isFinite(questionId) });
+  const q = useQuery({
+    queryKey: ['question', questionId], queryFn: () => question(questionId),
+    enabled: Number.isFinite(questionId), staleTime: 60_000,
+  });
   const a = useQuery({ queryKey: ['answers', questionId], queryFn: () => answers(questionId), enabled: Number.isFinite(questionId) });
   const pull = usePullToRefresh(async () => { await Promise.all([q.refetch(), a.refetch()]); });
 

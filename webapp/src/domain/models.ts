@@ -18,6 +18,12 @@ export function avatarUrl(author: Author, large = false): string | null {
   return `${CDN_URL}/photos/user_profile/${size}/${author.userId}/${author.photoStamp}.jpg`;
 }
 
+/** The largest photo Stips keeps, for the full-screen viewer (`l`, not the `a` avatar size). */
+export function fullPhotoUrl(author: Author): string | null {
+  if (author.anonymous || !author.userId || !author.photoStamp) return null;
+  return `${CDN_URL}/photos/user_profile/l/${author.userId}/${author.photoStamp}.jpg`;
+}
+
 export type Cover =
   | { kind: 'stips'; photoId: string }
   | { kind: 'unsplash'; small: string; medium: string; creatorName: string | null };
