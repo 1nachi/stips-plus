@@ -182,14 +182,20 @@ export function QuestionPage() {
     mutationFn: ({ objType, id }: { objType: 'ask' | 'ans'; id: number }) => deleteItem(objType, id),
     onSuccess: (_v, vars) => {
       if (vars.objType === 'ask') { showNotice(t('deleted')); navigate('/'); }
-      else { showNotice(t('deleted')); invalidate(); }
+      else {
+        showNotice(t('deleted')); invalidate();
+        window.setTimeout(() => (document.getElementById('answer-composer') as HTMLElement | null)?.focus(), 0);
+      }
     },
     onError: () => showNotice(t('errorTitle')),
   });
 
   const detachMutation = useMutation({
     mutationFn: ({ objType, id }: { objType: 'ask' | 'ans'; id: number }) => objType === 'ask' ? detachQuestion(id) : detachAnswer(id),
-    onSuccess: () => { showNotice(t('detached')); invalidate(); },
+    onSuccess: (_v, vars) => {
+      showNotice(t('detached')); invalidate();
+      if (vars.objType === 'ans') window.setTimeout(() => (document.getElementById('answer-composer') as HTMLElement | null)?.focus(), 0);
+    },
     onError: () => showNotice(t('errorTitle')),
   });
 
