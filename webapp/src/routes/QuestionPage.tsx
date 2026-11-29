@@ -8,7 +8,7 @@ import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { blocks } from '../state/blocks';
 import { checkAnswer } from '../domain/answerRules';
 import { exportThreadMarkdown } from '../domain/export';
-import { linkifyText } from '../domain/text';
+import { linkifyText, sanitizeHref } from '../domain/text';
 import { AnswerCard, AuthorLine, Chips, CoverImage, Dialog, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
 import type { Answer, AnswerRevision, Question } from '../domain/models';
 
@@ -274,9 +274,11 @@ export function QuestionPage() {
       <CoverImage question={item} large onOpen={() => setImageOpen(true)} />
       <article className="card">
         <h2 className="hero-title">{item.title}</h2>
-        {item.body && <p className="rich-text">{linkifyText(item.body).map((part, i) => part.type === 'link'
-          ? <a key={i} href={part.value} target="_blank" rel="noreferrer noopener">{part.value}</a>
-          : <span key={i}>{part.value}</span>)}</p>}
+        {item.body && <p className="rich-text">{linkifyText(item.body).map((part, i) => {
+          if (part.type !== 'link') return <span key={i}>{part.value}</span>;
+          const href = sanitizeHref(part.value);
+          return href ? <a key={i} href={href} target="_blank" rel="noreferrer noopener">{part.value}</a> : <span key={i}>{part.value}</span>;
+        })}</p>}
         <div className="meta">
           <AuthorLine author={item.author} time={item.postedAt} />
           {item.link && <a href={item.link} target="_blank" rel="noreferrer noopener">🔗 {t('link')}</a>}

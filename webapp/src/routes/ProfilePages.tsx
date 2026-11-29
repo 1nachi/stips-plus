@@ -6,6 +6,7 @@ import { session } from '../api/session';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { AuthorLine, Avatar, Chips, EmptyState, ErrorState, LoadingState, Page, QuestionCard } from '../components/ui';
+import { linkifyText, sanitizeHref } from '../domain/text';
 
 function Credibility({ points }: { points: number }) {
   const { t } = useSettings();
@@ -143,7 +144,11 @@ function ProfileBody({ userId, own = false }: { userId: number; own?: boolean })
             <AuthorLine author={m.author} time={m.time} />
             {m.canDelete && <button type="button" className="chip" style={{ marginInlineStart: 'auto' }} disabled={deleteThanksMutation.isPending} onClick={() => { if (window.confirm(t('confirmDelete'))) deleteThanksMutation.mutate(m.id); }}>{t('delete')}</button>}
           </div>
-          <p className="rich-text">{m.text}</p>
+          <p className="rich-text">{linkifyText(m.text).map((part, i) => {
+            if (part.type !== 'link') return <span key={i}>{part.value}</span>;
+            const href = sanitizeHref(part.value);
+            return href ? <a key={i} href={href} target="_blank" rel="noreferrer noopener">{part.value}</a> : <span key={i}>{part.value}</span>;
+          })}</p>
         </div>
       )) : <EmptyState title={t('thanks')} hint={t('noThanks')} />)}
     </>

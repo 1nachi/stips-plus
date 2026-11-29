@@ -73,6 +73,16 @@ export function replyDepth(value: string): number | null {
 
 const urlRe = /https?:\/\/[^\s<>"')]+/g;
 
+export function sanitizeHref(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.toString();
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function linkifyText(value: string): Array<{ type: 'text' | 'link'; value: string }> {
   const parts: Array<{ type: 'text' | 'link'; value: string }> = [];
   let last = 0;

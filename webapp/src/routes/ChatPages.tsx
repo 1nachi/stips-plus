@@ -7,7 +7,7 @@ import { ApiError } from '../api/errors';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { Avatar, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
-import { linkifyText } from '../domain/text';
+import { linkifyText, sanitizeHref } from '../domain/text';
 import { formatAgo } from '../domain/time';
 import type { ChatMessage } from '../domain/models';
 
@@ -163,9 +163,11 @@ export function ConversationPage() {
             <div className="day-sep">{group.day}</div>
             {group.items.map((message) => (
               <div key={message.id} className={`bubble ${message.fromUserId === state.userId ? 'mine' : ''}`}>
-                <div className="rich-text">{linkifyText(message.text).map((part, i) => part.type === 'link'
-                  ? <a key={i} href={part.value} target="_blank" rel="noreferrer noopener">{part.value}</a>
-                  : <span key={i}>{part.value}</span>)}</div>
+                <div className="rich-text">{linkifyText(message.text).map((part, i) => {
+                  if (part.type !== 'link') return <span key={i}>{part.value}</span>;
+                  const href = sanitizeHref(part.value);
+                  return href ? <a key={i} href={href} target="_blank" rel="noreferrer noopener">{part.value}</a> : <span key={i}>{part.value}</span>;
+                })}</div>
                 <div className="meta">
                   <span className="time">{formatAgo(message.time, Date.now(), settings.lang, settings.countSeconds)}</span>
                   <button type="button" className="chip" onClick={() => { void navigator.clipboard?.writeText(message.text); setCopiedId(message.id); window.setTimeout(() => setCopiedId((id) => id === message.id ? null : id), 1200); }}>{copiedId === message.id ? t('copied') : t('copy')}</button>
