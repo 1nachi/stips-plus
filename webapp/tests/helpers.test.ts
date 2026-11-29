@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkAnswer } from '../src/domain/answerRules';
 import { exportThreadMarkdown } from '../src/domain/export';
+import { linkifyText } from '../src/domain/text';
 import type { Answer, Question } from '../src/domain/models';
 
 describe('answerRules', () => {
@@ -29,5 +30,15 @@ describe('exportThreadMarkdown', () => {
     expect(md).toContain('https://stips.co.il/ask/1');
     expect(md).toContain('תשובה');
     expect(md).toContain('https://x.test');
+  });
+});
+
+describe('linkifyText', () => {
+  it('splits plain text and urls', () => {
+    expect(linkifyText('see https://example.com now')).toEqual([
+      { type: 'text', value: 'see ' },
+      { type: 'link', value: 'https://example.com' },
+      { type: 'text', value: ' now' },
+    ]);
   });
 });

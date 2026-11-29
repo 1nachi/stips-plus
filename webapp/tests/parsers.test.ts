@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answers, conversations, envelope, questionItem, questions, unreadCounts, userSearch } from '../src/domain/parsers';
+import { answers, conversations, envelope, notifications, questionItem, questions, unreadCounts, userSearch } from '../src/domain/parsers';
 
 const fixture = (name: string) => JSON.parse(readFileSync(resolve(__dirname, '../../app/src/test/resources/fixtures', name), 'utf8'));
 
@@ -70,5 +70,13 @@ describe('misc parsers', () => {
       { userid: 8, nickname: 'B' },
     ] } });
     expect(list.map((a) => a.userId)).toEqual([7, 8]);
+  });
+
+  it('parses notification targets including answer anchors', () => {
+    const list = notifications([{
+      id: 1, contentHtml: '<p>new answer</p>', msgText: '', type: 'x', viewed: false, time: '2026/11/02 16:00:00',
+      linkPageName: 'ask', linkItemId: 99, linkItemExtraId: 42,
+    }]);
+    expect(list[0].target).toEqual({ kind: 'question', id: 99, answerId: 42 });
   });
 });
