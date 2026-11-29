@@ -76,7 +76,9 @@ export function ConversationPage() {
   const name = searchParams.get('name') ?? '';
   const [text, setText] = useState('');
   const [sendError, setSendError] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
   const logRef = useRef<HTMLDivElement | null>(null);
+  const nearBottomRef = useRef(true);
   const messages = useQuery({
     queryKey: ['thread', otherId],
     queryFn: async () => {
@@ -128,7 +130,9 @@ export function ConversationPage() {
 
   const list = messages.data ?? [];
   useEffect(() => {
-    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' });
+    const el = logRef.current;
+    if (!el || !nearBottomRef.current) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   }, [list.length, otherId]);
 
   const grouped = useMemo(() => {
@@ -150,7 +154,10 @@ export function ConversationPage() {
       {messages.isPending && <LoadingState />}
       {messages.isError && <ErrorState error={messages.error} onRetry={() => void messages.refetch()} />}
       {state.signedIn && !messages.isPending && !messages.isError && list.length === 0 && <EmptyState title={t('noChats')} hint={t('noChatsHint')} />}
-      <div className="chat-log" ref={logRef} aria-live="polite">
+      <div className="chat-log" ref={logRef} aria-live="polite" onScroll={() => {
+        const el = logRef.current; if (!el) return;
+        nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+      }}>
         {grouped.map((group) => (
           <div key={group.day}>
             <div className="day-sep">{group.day}</div>
@@ -159,7 +166,10 @@ export function ConversationPage() {
                 <div className="rich-text">{linkifyText(message.text).map((part, i) => part.type === 'link'
                   ? <a key={i} href={part.value} target="_blank" rel="noreferrer noopener">{part.value}</a>
                   : <span key={i}>{part.value}</span>)}</div>
-                <span className="time">{formatAgo(message.time, Date.now(), settings.lang, settings.countSeconds)}</span>
+                <div className="meta">
+                  <span className="time">{formatAgo(message.time, Date.now(), settings.lang, settings.countSeconds)}</span>
+                  <button type="button" className="chip" onClick={() => { void navigator.clipboard?.writeText(message.text); setCopiedId(message.id); window.setTimeout(() => setCopiedId((id) => id === message.id ? null : id), 1200); }}>{copiedId === message.id ? t('copied') : t('copy')}</button>
+                </div>
               </div>
             ))}
           </div>
