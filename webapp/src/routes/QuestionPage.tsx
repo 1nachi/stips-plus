@@ -183,7 +183,7 @@ export function QuestionPage() {
 
   const editQuestionMutation = useMutation({
     mutationFn: (next: Question) => editQuestion(next.id, next.title, next.body, next.topics, next.link),
-    onSuccess: () => { setEditQ(null); showNotice(t('saved')); invalidate(); },
+    onSuccess: () => { setEditQ(null); showNotice(t('saved')); invalidate(); window.setTimeout(() => document.getElementById('question-edit-btn')?.focus(), 0); },
     onError: () => showNotice(t('errorTitle')),
   });
 
@@ -275,7 +275,7 @@ export function QuestionPage() {
               📌 {item.userPinned ? t('unpin') : t('pin')}
             </button>
             <button type="button" className="chip" onClick={() => void setFollowing(item.id, true)}>🔔 {t('follow')}</button>
-            {item.canEdit && <button type="button" className="chip" onClick={() => { setEditQ({ ...item }); setEditQTagQuery(''); }}>✎ {t('edit')}</button>}
+            {item.canEdit && <button type="button" className="chip" id="question-edit-btn" onClick={() => { setEditQ({ ...item }); setEditQTagQuery(''); }}>✎ {t('edit')}</button>}
             {item.canDelete && <button type="button" className="chip" onClick={() => { if (window.confirm(t('confirmDelete'))) deleteMutation.mutate({ objType: 'ask', id: item.id }); }}>{t('delete')}</button>}
             {item.isOwner && <button type="button" className="chip" onClick={() => { if (window.confirm(t('confirmDetach'))) detachMutation.mutate({ objType: 'ask', id: item.id }); }}>{t('detach')}</button>}
           </div>
