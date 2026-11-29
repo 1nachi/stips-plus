@@ -4,39 +4,12 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { feedPage, homeSections, suggestedTags } from '../api/repository';
 import { session } from '../api/session';
 import { tagFeeds } from '../state/tagFeeds';
-import { cleaned, cleanTags, feedLabel, MAX_TAGS, valid, type FeedOrder, type HotWindow, type TagFeed } from '../domain/tagFeed';
+import { cleaned, cleanTags, feedLabel, matchesFeed, MAX_TAGS, sortFeedItems, valid, type FeedOrder, type HotWindow, type TagFeed } from '../domain/tagFeed';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { Chips, EmptyState, ErrorState, LoadingState, Page, QuestionCard } from '../components/ui';
-import type { Question } from '../domain/models';
 
 type FeedTab = 'new' | 'hot' | 'unanswered';
-
-function matchesFeed(feed: TagFeed, q: Question): boolean {
-  if (feed.unansweredOnly && q.answerCount > 0) return false;
-  const tags = new Set(q.topics.map((t) => t.toLowerCase()));
-  if (feed.excluded.some((t) => tags.has(t.toLowerCase()))) return false;
-  return feed.tags.some((t) => tags.has(t.toLowerCase()));
-}
-
-function sortFeed(feed: TagFeed, items: Question[]): Question[] {
-  if (feed.order === 'hot') return [...items].sort((a, b) => b.answerCount - a.answerCount || (b.postedAt ?? 0) - (a.postedAt ?? 0));
-  if (feed.order === 'mixed') {
-    const byTag = feed.tags.map((tag) => items.filter((q) => q.topics.some((t) => t.toLowerCase() === tag.toLowerCase())));
-    const out: Question[] = []; const seen = new Set<number>();
-    for (let i = 0; out.length < items.length && i < 200; i++) {
-      let added = false;
-      for (const bucket of byTag) {
-        const q = bucket[i]; if (!q || seen.has(q.id)) continue;
-        seen.add(q.id); out.push(q); added = true;
-      }
-      if (!added && byTag.every((b) => i >= b.length)) break;
-    }
-    for (const q of items) if (!seen.has(q.id)) out.push(q);
-    return out;
-  }
-  return [...items].sort((a, b) => (b.postedAt ?? 0) - (a.postedAt ?? 0));
-}
 
 export function FeedsPage() {
   const { t } = useSettings();
@@ -78,7 +51,7 @@ export function FeedsPage() {
   const deduped = useMemo(() => {
     const seen = new Set<number>(); return all.filter((q) => { if (seen.has(q.id)) return false; seen.add(q.id); return true; });
   }, [all]);
-  const shown = activeFeed ? sortFeed(activeFeed, deduped) : (tab === 'unanswered' ? deduped.filter((q) => q.answerCount === 0) : deduped);
+  const shown = activeFeed ? sortFeedItems(activeFeed, deduped) : (tab === 'unanswered' ? deduped.filter((q) => q.answerCount === 0) : deduped);
 
   useEffect(() => { if (selectedFeed && !feeds.some((f) => f.id === selectedFeed)) setSelectedFeed(null); }, [feeds, selectedFeed]);
 
@@ -154,7 +127,7 @@ export function FeedsPage() {
       {!feed.isPending && !feed.isError && shown.length === 0 && <EmptyState title={t('noQuestions')} hint={t('noQuestionsHint')} />}
       {shown.map((q) => <QuestionCard key={q.id} question={q} />)}
       {feed.hasNextPage && (
-        <button type="button" className="secondary-button" onClick={() => void feed.fetchNextPage()}>
+        <button type="button" className="secondary-button" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
           {feed.isFetchingNextPage ? t('loading') : t('loadMore')}
         </button>
       )}

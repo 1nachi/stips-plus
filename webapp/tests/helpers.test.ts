@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { checkAnswer } from '../src/domain/answerRules';
 import { exportThreadMarkdown } from '../src/domain/export';
 import { linkifyText } from '../src/domain/text';
+import { matchesFeed, sortFeedItems } from '../src/domain/tagFeed';
 import type { Answer, Question } from '../src/domain/models';
 
 describe('answerRules', () => {
@@ -40,5 +41,21 @@ describe('linkifyText', () => {
       { type: 'link', value: 'https://example.com' },
       { type: 'text', value: ' now' },
     ]);
+  });
+});
+
+describe('tag feed helpers', () => {
+  it('filters by excluded/unanswered and sorts hot by answers', () => {
+    const now = Date.now();
+    const feed = { id: '1', name: 'f', emoji: '', tags: ['a'], excluded: ['x'], order: 'hot' as const, window: 'week' as const, unansweredOnly: true };
+    const items = [
+      { id: 1, answerCount: 0, postedAt: now, topics: ['a'] },
+      { id: 2, answerCount: 1, postedAt: now, topics: ['a'] },
+      { id: 3, answerCount: 0, postedAt: now, topics: ['a', 'x'] },
+    ];
+    expect(items.filter((q) => matchesFeed(feed, q)).map((q) => q.id)).toEqual([1]);
+    const hot = { ...feed, unansweredOnly: false };
+    const filtered = items.filter((q) => matchesFeed(hot, q));
+    expect(sortFeedItems(hot, filtered).map((q) => q.id)).toEqual([2, 1]);
   });
 });

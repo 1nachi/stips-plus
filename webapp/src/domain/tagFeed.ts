@@ -69,3 +69,35 @@ export function valid(feed: TagFeed): boolean {
 export function feedLabel(feed: TagFeed): string {
   return feed.emoji ? `${feed.emoji} ${feed.name}` : feed.name;
 }
+
+export function matchesFeed(feed: TagFeed, question: { answerCount: number; topics: string[]; postedAt?: number | null }): boolean {
+  if (feed.unansweredOnly && question.answerCount > 0) return false;
+  const tags = new Set(question.topics.map((t) => t.toLowerCase()));
+  if (feed.excluded.some((t) => tags.has(t.toLowerCase()))) return false;
+  if (!feed.tags.some((t) => tags.has(t.toLowerCase()))) return false;
+  if (feed.order === 'hot') {
+    const ageMs = Date.now() - (question.postedAt ?? 0);
+    const limit = feed.window === 'month' ? 30 * 24 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000;
+    if ((question.postedAt ?? 0) > 0 && ageMs > limit) return false;
+  }
+  return true;
+}
+
+export function sortFeedItems<T extends { id: number; answerCount: number; postedAt: number | null; topics: string[] }>(feed: TagFeed, items: T[]): T[] {
+  if (feed.order === 'hot') return [...items].sort((a, b) => b.answerCount - a.answerCount || (b.postedAt ?? 0) - (a.postedAt ?? 0) || b.id - a.id);
+  if (feed.order === 'mixed') {
+    const byTag = feed.tags.map((tag) => items.filter((q) => q.topics.some((t) => t.toLowerCase() === tag.toLowerCase())));
+    const out: T[] = []; const seen = new Set<number>();
+    for (let i = 0; out.length < items.length && i < 400; i++) {
+      let added = false;
+      for (const bucket of byTag) {
+        const q = bucket[i]; if (!q || seen.has(q.id)) continue;
+        seen.add(q.id); out.push(q); added = true;
+      }
+      if (!added && byTag.every((b) => i >= b.length)) break;
+    }
+    for (const q of items) if (!seen.has(q.id)) out.push(q);
+    return out;
+  }
+  return [...items].sort((a, b) => (b.postedAt ?? 0) - (a.postedAt ?? 0) || b.id - a.id);
+}
