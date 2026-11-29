@@ -24,7 +24,7 @@ export function Page({ title, children, back = false, actions, pull }: {
   return (
     <>
       <header className="top-bar">
-        {back && <IconButton label="Back" onClick={() => navigate(-1)}>←</IconButton>}
+        {back && <IconButton label={t('back')} onClick={() => navigate(-1)}>←</IconButton>}
         <h1>{title}</h1>
         {actions}
       </header>
