@@ -63,15 +63,19 @@ export function QuestionPage() {
     const el = document.getElementById(`answer-${answerId}`);
     if (!el) return;
     setFocus(answerId);
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    (el.querySelector('button, [href], input, [tabindex]:not([tabindex="-1"])') as HTMLElement | null)?.focus?.();
+    requestAnimationFrame(() => {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      (el.querySelector('button, [href], input, [tabindex]:not([tabindex="-1"])') as HTMLElement | null)?.focus?.();
+    });
   }, [a.data, location.hash]);
 
   function jumpTo(depth: number, index: number) {
     const target = list[index - depth];
     if (!target) return;
     setFocus(target.id);
-    document.getElementById(`answer-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const el = document.getElementById(`answer-${target.id}`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    (el?.querySelector('button, [href], input, [tabindex]:not([tabindex="-1"])') as HTMLElement | null)?.focus?.();
   }
 
   const invalidate = () => {
