@@ -355,7 +355,8 @@ export function QuestionPage() {
       {state.signedIn ? (
         <form className="form" onSubmit={(event) => { event.preventDefault(); submitComposer(); }}>
           <textarea id="answer-composer" aria-label={t('typeAnswer')} placeholder={t('typeAnswer')} value={text}
-            onChange={(e) => { setText(e.target.value); if (composerError) setComposerError(null); }} />
+            onChange={(e) => { setText(e.target.value); if (composerError) setComposerError(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submitComposer(); } }} />
           <div className="field">
             <label htmlFor="answer-link">{t('link')} ({t('optional')})</label>
             <input id="answer-link" type="url" value={link} onChange={(e) => { setLink(e.target.value); if (composerError) setComposerError(null); }} />
