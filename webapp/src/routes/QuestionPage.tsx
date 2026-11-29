@@ -60,6 +60,8 @@ export function QuestionPage() {
     const hash = location.hash.match(/^#answer-(\d+)$/);
     if (!hash) return;
     const answerId = Number(hash[1]);
+    const exists = a.data.some((ans) => ans.id === answerId);
+    if (!exists) { showNotice(t('noResults')); return; }
     const el = document.getElementById(`answer-${answerId}`);
     if (!el) return;
     setFocus(answerId);
@@ -67,15 +69,16 @@ export function QuestionPage() {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       (el.querySelector('button, [href], input, [tabindex]:not([tabindex="-1"])') as HTMLElement | null)?.focus?.();
     });
-  }, [a.data, location.hash]);
+  }, [a.data, location.hash, t]);
 
   function jumpTo(depth: number, index: number) {
     const target = list[index - depth];
-    if (!target) return;
+    if (!target) { showNotice(t('noResults')); return; }
     setFocus(target.id);
     const el = document.getElementById(`answer-${target.id}`);
-    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    (el?.querySelector('button, [href], input, [tabindex]:not([tabindex="-1"])') as HTMLElement | null)?.focus?.();
+    if (!el) { showNotice(t('noResults')); return; }
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    (el.querySelector('button, [href], input, [tabindex]:not([tabindex="-1"])') as HTMLElement | null)?.focus?.();
   }
 
   const invalidate = () => {
