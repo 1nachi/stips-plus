@@ -118,7 +118,13 @@ export function QuestionPage() {
       return { previous };
     },
     onError: (_err, _vars, ctx) => { if (ctx?.previous) client.setQueryData(['answers', questionId], ctx.previous); },
-    onSuccess: () => setEditing(null),
+    onSuccess: (_v, vars) => {
+      setEditing(null);
+      window.setTimeout(() => {
+        const el = document.getElementById(`answer-${vars.id}`);
+        (el?.querySelector('button, [href], input, [tabindex]:not([tabindex="-1"])') as HTMLElement | null)?.focus?.();
+      }, 0);
+    },
     onSettled: invalidate,
   });
 
@@ -163,7 +169,13 @@ export function QuestionPage() {
 
   const report = useMutation({
     mutationFn: ({ objType, id, reason }: { objType: 'ask' | 'ans'; id: number; reason: string }) => reportItem(objType, id, reason),
-    onSuccess: () => { setReportFor(null); setReportText(''); showNotice(t('reportSent')); },
+    onSuccess: (_v, vars) => {
+      setReportFor(null); setReportText(''); showNotice(t('reportSent'));
+      window.setTimeout(() => {
+        const selector = vars.objType === 'ans' ? `#answer-${vars.id} button, #answer-${vars.id} [href]` : '#question-edit-btn, .top-bar button';
+        (document.querySelector(selector) as HTMLElement | null)?.focus?.();
+      }, 0);
+    },
   });
 
   const deleteMutation = useMutation({
