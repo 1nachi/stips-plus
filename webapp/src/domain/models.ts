@@ -119,6 +119,14 @@ export interface ProfilePage {
   raw?: string;
 }
 
+export interface ThanksMessage {
+  id: number;
+  text: string;
+  time: number | null;
+  author: Author;
+  canDelete: boolean;
+}
+
 export interface AppUser {
   id: number;
   points: number | null;

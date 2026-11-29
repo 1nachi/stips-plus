@@ -397,6 +397,23 @@ export function penPals(data: unknown): PenPalPost[] {
 }
 
 /** users/Search: profiles in the shape of item_profile. */
+export function thanksMessages(data: unknown): Array<{ id: number; text: string; time: number | null; author: Author; canDelete: boolean }> {
+  return (asArray(data) ?? []).flatMap((element) => {
+    const item = asObject(element);
+    const d = obj(item, 'data');
+    const id = long(d, 'id');
+    if (!item || !d || id === null) return [];
+    const perms = obj(obj(item, 'meta'), 'permissions');
+    return [{
+      id,
+      text: text(d, 'msg')?.trim() ?? '',
+      time: parseStipsTime(str(d, 'time')),
+      author: author(obj(item, 'extra')?.item_profile as Record<string, unknown> | undefined, null, false),
+      canDelete: bool(perms, 'deleteWithoutMsg') === true || bool(perms, 'delete') === true,
+    }];
+  });
+}
+
 export function userSearch(data: unknown): Author[] {
   const profiles = arr(obj(asObject(data), 'results'), 'profiles') ?? [];
   const found = profiles.map((p) => author(p, null, false))

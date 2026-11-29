@@ -8,14 +8,14 @@ import {
   messages as parseMessages, newId, notifications as parseNotifications, profile as parseProfile,
   profilePage as parseProfilePage, questionItem as parseQuestionItem,
   questions as parseQuestions, tags as parseTags, unreadCounts as parseUnreadCounts,
-  urlTitle, userSearch, penPals as parsePenPals,
+  urlTitle, userSearch, penPals as parsePenPals, thanksMessages as parseThanksMessages,
 } from '../domain/parsers';
 import type { PenPalPost } from '../domain/parsers';
 import {
   demoAnswers, demoAuthor, demoConversations, demoProfile, demoQuestions, demoQuestion,
 } from '../demo/fixtures';
 import { homeFeedOrder, parseStipsTime } from '../domain/time';
-import type { Answer, AnswerRevision, Author, ChatMessage, Conversation, HomeSection, ProfilePage, Question, StipsNotification, UnreadCounts, UserProfile } from '../domain/models';
+import type { Answer, AnswerRevision, Author, ChatMessage, Conversation, HomeSection, ProfilePage, Question, StipsNotification, ThanksMessage, UnreadCounts, UserProfile } from '../domain/models';
 
 export interface FeedQuery {
   sort?: 'new' | 'hot';
@@ -378,5 +378,12 @@ export async function updateBio(text: string): Promise<void> {
   await account(() => stipsCall('omniobj', {
     apiParams: { createIfNotExist: true }, restAction: 'POST',
     omniobj: { objType: 'user_profile_page', data: { userid: userId, text_status: text } },
+  }));
+}
+
+export async function thanksWall(userId: number, page = 1): Promise<ThanksMessage[]> {
+  if (isDemo()) return [];
+  return parseThanksMessages(await stipsCall('objectlist', {
+    apiParams: { objType: 'thanksmsg', userid: userId, page },
   }));
 }
