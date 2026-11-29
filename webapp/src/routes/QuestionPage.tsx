@@ -432,7 +432,7 @@ export function QuestionPage() {
               <input value={editQTagQuery} onChange={(e) => setEditQTagQuery(e.target.value)} placeholder={t('addTag')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const clean = e.currentTarget.value.trim(); if (clean && !editQ.topics.includes(clean) && editQ.topics.length < 15) setEditQ({ ...editQ, topics: [...editQ.topics, clean] }); setEditQTagQuery(''); } }} />
               {editQTags.data && editQTags.data.length > 0 && <div className="chips">{editQTags.data.map((tag) => <button key={tag} type="button" className="chip" onClick={() => { if (!editQ.topics.includes(tag) && editQ.topics.length < 15) setEditQ({ ...editQ, topics: [...editQ.topics, tag] }); setEditQTagQuery(''); }}>#{tag}</button>)}</div>}
             </div>
-            {(!editQ.title.trim() || editQ.topics.length === 0) && <div className="notice" role="status">{t('answerEmpty')}</div>}
+            {(!editQ.title.trim() || editQ.topics.length === 0) && <div className="notice" role="status">{t('missingFields')}</div>}
             <div className="answer-actions">
               <button className="primary-button" type="button" disabled={editQuestionMutation.isPending || !editQ.title.trim() || editQ.topics.length === 0 || editQ.title.length > 300 || editQ.body.length > 10_000} onClick={() => editQuestionMutation.mutate({ ...editQ, title: editQ.title.trim(), body: editQ.body.trim(), link: editQ.link?.trim() || null, topics: editQ.topics.map((x) => x.trim()).filter(Boolean).slice(0, 15) })}>{t('save')}</button>
               <button className="secondary-button" type="button" onClick={() => setEditQ(null)}>{t('cancel')}</button>
