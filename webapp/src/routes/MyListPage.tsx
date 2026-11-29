@@ -5,7 +5,7 @@ import { feedPage } from '../api/repository';
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
-import { EmptyState, ErrorState, LoadingState, Page, QuestionCard } from '../components/ui';
+import { EmptyState, ErrorState, LoadingState, Page, PagingControl, QuestionCard } from '../components/ui';
 
 export function MyListPage() {
   const { kind } = useParams();
@@ -38,11 +38,7 @@ export function MyListPage() {
         <EmptyState title={t('noQuestions')} hint={t('noQuestionsHint')} />
       )}
       {items.map((q) => <QuestionCard key={q.id} question={q} />)}
-      {query.hasNextPage && (
-        <button type="button" className="secondary-button" onClick={() => void query.fetchNextPage()}>
-          {query.isFetchingNextPage ? t('loading') : t('loadMore')}
-        </button>
-      )}
+      <PagingControl query={query} />
     </Page>
   );
 }

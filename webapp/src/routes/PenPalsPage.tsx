@@ -6,7 +6,7 @@ import { penPalPosts, postPenPal } from '../api/repository';
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
 import { nextPageParam, uniqueById } from '../domain/paging';
-import { AuthorLine, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
+import { AuthorLine, EmptyState, ErrorState, LoadingState, Page, PagingControl } from '../components/ui';
 
 export function PenPalsPage() {
   const { t } = useSettings();
@@ -63,11 +63,7 @@ export function PenPalsPage() {
           )}
         </article>
       ))}
-      {posts.hasNextPage && (
-        <button type="button" className="secondary-button" onClick={() => void posts.fetchNextPage()}>
-          {posts.isFetchingNextPage ? t('loading') : t('loadMore')}
-        </button>
-      )}
+      <PagingControl query={posts} />
     </Page>
   );
 }

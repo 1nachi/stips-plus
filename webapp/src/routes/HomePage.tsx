@@ -7,7 +7,7 @@ import { tagFeeds } from '../state/tagFeeds';
 import { feedLabel } from '../domain/tagFeed';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
-import { Chips, EmptyState, ErrorState, LoadingState, Page, QuestionCard } from '../components/ui';
+import { Chips, EmptyState, ErrorState, LoadingState, Page, PagingControl, QuestionCard } from '../components/ui';
 
 export function HomePage() {
   const { t } = useSettings();
@@ -98,11 +98,7 @@ export function HomePage() {
         <EmptyState title={t('noQuestions')} hint={t('noQuestionsHint')} />
       )}
       {shown.map((q) => <QuestionCard key={q.id} question={q} />)}
-      {questions.hasNextPage && (
-        <button type="button" className="secondary-button" disabled={questions.isFetchingNextPage} onClick={() => void questions.fetchNextPage()}>
-          {questions.isFetchingNextPage ? t('loading') : t('loadMore')}
-        </button>
-      )}
+      <PagingControl query={questions} />
     </Page>
   );
 }

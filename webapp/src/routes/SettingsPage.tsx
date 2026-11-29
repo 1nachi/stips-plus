@@ -57,6 +57,14 @@ export function SettingsPage() {
         </label>
       </div>
 
+      <h2 className="section-title">{t('browsing')}</h2>
+      <div className="settings-group">
+        <label className="settings-row">
+          <span>{t('autoLoad')}<small>{t('autoLoadHint')}</small></span>
+          <input type="checkbox" checked={settings.autoLoad} onChange={(e) => set({ autoLoad: e.target.checked })} />
+        </label>
+      </div>
+
       <h2 className="section-title">{t('accent')}</h2>
       <div className="chips">
         {ACCENTS.map((accent) => (

@@ -268,6 +268,7 @@ a { color: var(--md-sys-color-primary); }
 .primary-button { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
 .secondary-button { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); }
 .primary-button:disabled, .secondary-button:disabled { opacity: .5; cursor: default; }
+.paging-sentinel { min-block-size: 44px; display: flex; align-items: center; justify-content: center; color: var(--md-sys-color-on-surface-variant); font-size: .85rem; }
 
 .form { display: flex; flex-direction: column; gap: 14px; }
 .field { display: flex; flex-direction: column; gap: 6px; }

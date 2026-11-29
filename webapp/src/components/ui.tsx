@@ -40,6 +40,70 @@ export function Page({ title, children, back = false, actions, pull }: {
   );
 }
 
+interface PagingQuery {
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  isError?: boolean;
+  fetchNextPage: () => unknown;
+}
+
+/** Loads the next page when the end of a list comes into view, or falls back to a button when disabled. */
+export function PagingControl({ query, label, onBeforeLoad }: {
+  query: PagingQuery;
+  label?: string;
+  onBeforeLoad?: () => void | Promise<void>;
+}) {
+  const { settings, t } = useSettings();
+  const sentinel = useRef<HTMLDivElement | null>(null);
+  const busy = useRef(false);
+  const beforeLoad = useRef(onBeforeLoad);
+  beforeLoad.current = onBeforeLoad;
+  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = query;
+
+  useEffect(() => {
+    if (!settings.autoLoad || !hasNextPage || isError) return;
+    const node = sentinel.current;
+    if (!node) return;
+    const load = async () => {
+      if (busy.current || isFetchingNextPage) return;
+      busy.current = true;
+      try {
+        await beforeLoad.current?.();
+        await fetchNextPage();
+      } finally {
+        busy.current = false;
+      }
+    };
+    if (typeof IntersectionObserver === 'undefined') {
+      void load();
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void load();
+    }, { rootMargin: '240px' });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [settings.autoLoad, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+
+  if (!hasNextPage) return null;
+  if (!settings.autoLoad || isError) {
+    return (
+      <button type="button" className="secondary-button" disabled={isFetchingNextPage}
+        onClick={() => void (async () => {
+          await beforeLoad.current?.();
+          await fetchNextPage();
+        })()}>
+        {isFetchingNextPage ? t('loading') : isError ? t('loadAgain') : label ?? t('loadMore')}
+      </button>
+    );
+  }
+  return (
+    <div ref={sentinel} className="paging-sentinel" role="status">
+      {isFetchingNextPage ? t('loading') : ''}
+    </div>
+  );
+}
+
 export function Avatar({ author, large = false }: { author: Author; large?: boolean }) {
   const [failed, setFailed] = useState(false);
   const url = avatarUrl(author, large);

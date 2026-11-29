@@ -14,6 +14,7 @@ export interface Settings {
   accent: string;
   motion: Motion;
   countSeconds: boolean;
+  autoLoad: boolean;
   startTab: 'home' | 'feeds' | 'chats' | 'profile';
   demo: boolean;
 }
@@ -26,6 +27,7 @@ const defaults: Settings = {
   accent: '#6750A4',
   motion: 'less',
   countSeconds: false,
+  autoLoad: true,
   startTab: 'home',
   demo: demoIsOn(),
 };

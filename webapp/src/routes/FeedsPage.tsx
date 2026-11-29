@@ -7,7 +7,7 @@ import { tagFeeds } from '../state/tagFeeds';
 import { cleaned, cleanTags, feedLabel, matchesFeed, MAX_TAGS, sortFeedItems, valid, type FeedOrder, type HotWindow, type TagFeed } from '../domain/tagFeed';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
-import { Chips, Dialog, EmptyState, ErrorState, LoadingState, Page, QuestionCard } from '../components/ui';
+import { Chips, Dialog, EmptyState, ErrorState, LoadingState, Page, PagingControl, QuestionCard } from '../components/ui';
 
 type FeedTab = 'new' | 'hot' | 'unanswered';
 
@@ -132,11 +132,7 @@ export function FeedsPage() {
       {feed.isError && <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />}
       {!feed.isPending && !feed.isError && shown.length === 0 && <EmptyState title={t('noQuestions')} hint={t('noQuestionsHint')} />}
       {shown.map((q) => <QuestionCard key={q.id} question={q} />)}
-      {feed.hasNextPage && (
-        <button type="button" className="secondary-button" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
-          {feed.isFetchingNextPage ? t('loading') : t('loadMore')}
-        </button>
-      )}
+      <PagingControl query={feed} />
 
       {editor && (
         <Dialog title={editor.name && feeds.some((f) => f.id === editor.id) ? t('editFeed') : t('createFeed')} onClose={() => setEditor(null)}>

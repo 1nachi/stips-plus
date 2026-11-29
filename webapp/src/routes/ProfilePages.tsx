@@ -7,7 +7,7 @@ import {
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
-import { AuthorLine, Avatar, Chips, Dialog, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
+import { AuthorLine, Avatar, Chips, Dialog, EmptyState, ErrorState, LoadingState, Page, PagingControl } from '../components/ui';
 import { fullPhotoUrl, type Author } from '../domain/models';
 import { nextPageParam, uniqueById } from '../domain/paging';
 import { badgeLabel, memberForText, parseBio } from '../domain/profile';
@@ -235,11 +235,7 @@ function ProfileBody({ userId, own = false }: { userId: number; own?: boolean })
               <p className="rich-text"><RichText value={message.text} /></p>
             </div>
           )) : <EmptyState title={t('thanks')} hint={t('noThanks')} />)}
-          {thanks.hasNextPage && (
-            <button type="button" className="secondary-button" onClick={() => void thanks.fetchNextPage()}>
-              {thanks.isFetchingNextPage ? t('loading') : t('loadMore')}
-            </button>
-          )}
+          <PagingControl query={thanks} />
         </>
       )}
 
@@ -284,11 +280,7 @@ function ProfileBody({ userId, own = false }: { userId: number; own?: boolean })
                   </div>
                 </button>
               )) : <EmptyState title={t('floweredAnswers')} hint={t('noFlowers')} />)}
-              {flowers.hasNextPage && (
-                <button type="button" className="secondary-button" onClick={() => void flowers.fetchNextPage()}>
-                  {flowers.isFetchingNextPage ? t('loading') : t('loadMore')}
-                </button>
-              )}
+              <PagingControl query={flowers} />
             </>
           )}
         </>

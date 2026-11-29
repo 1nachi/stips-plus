@@ -7,7 +7,7 @@ import { ApiError } from '../api/errors';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { nextBeforeIdParam, nextPageParam, uniqueById } from '../domain/paging';
-import { Avatar, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
+import { Avatar, EmptyState, ErrorState, LoadingState, Page, PagingControl } from '../components/ui';
 import { linkifyText, sanitizeHref } from '../domain/text';
 import { formatAgo } from '../domain/time';
 import type { ChatMessage } from '../domain/models';
@@ -72,11 +72,7 @@ export function ChatsPage() {
           {chat.unread > 0 && <span className="badge-dot">{chat.unread}</span>}
         </Link>
       ))}
-      {chats.hasNextPage && (
-        <button type="button" className="secondary-button" onClick={() => void chats.fetchNextPage()}>
-          {chats.isFetchingNextPage ? t('loading') : t('loadMore')}
-        </button>
-      )}
+      <PagingControl query={chats} />
     </Page>
   );
 }
@@ -196,11 +192,10 @@ export function ConversationPage() {
     return result;
   }, [list, settings.lang]);
 
-  function loadEarlier() {
+  function prepareEarlier() {
     const el = logRef.current;
     if (el) restoreScrollRef.current = el.scrollHeight - el.scrollTop;
     nearBottomRef.current = false;
-    void history.fetchNextPage();
   }
 
   return (
@@ -212,11 +207,7 @@ export function ConversationPage() {
       {history.isError && <ErrorState error={history.error} onRetry={() => void history.refetch()} />}
       {newer.isError && <div className="notice" role="alert">{t('errorTitle')}</div>}
       {state.signedIn && !history.isPending && !history.isError && list.length === 0 && <EmptyState title={t('noChats')} hint={t('noChatsHint')} />}
-      {history.hasNextPage && (
-        <button type="button" className="secondary-button" onClick={loadEarlier}>
-          {history.isFetchingNextPage ? t('loading') : t('loadEarlier')}
-        </button>
-      )}
+      <PagingControl query={history} label={t('loadEarlier')} onBeforeLoad={prepareEarlier} />
       <div className="chat-log" ref={logRef} aria-live="polite" onScroll={() => {
         const el = logRef.current; if (!el) return;
         nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;

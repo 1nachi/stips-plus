@@ -1,9 +1,9 @@
-import { useParams } from 'react-router-dom';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { feedPage } from '../api/repository';
+import { Link, useParams } from 'react-router-dom';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { feedPage, searchUsers } from '../api/repository';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
-import { EmptyState, ErrorState, LoadingState, Page, QuestionCard } from '../components/ui';
+import { Avatar, EmptyState, ErrorState, LoadingState, Page, PagingControl, QuestionCard } from '../components/ui';
 
 export function TopicPage() {
   const { name } = useParams();
@@ -21,20 +21,34 @@ export function TopicPage() {
     },
     enabled: !!topic,
   });
+  const people = useQuery({
+    queryKey: ['global-user-search', topic],
+    queryFn: () => searchUsers(topic),
+    enabled: topic.trim().length > 1,
+    retry: false,
+  });
   const pull = usePullToRefresh(() => feed.refetch());
 
   const all = feed.data?.pages.flat() ?? [];
   return (
     <Page title={topic ? `#${topic}` : t('topics')} back pull={pull}>
+      {!!people.data?.length && (
+        <section aria-label={t('searchPeople')}>
+          <h2 className="section-title">{t('searchPeople')}</h2>
+          {people.data.map((person) => person.userId && (
+            <Link key={person.userId} className="list-row" to={`/user/${person.userId}`}>
+              <Avatar author={person} />
+              <span className="body"><strong>{person.nickname}</strong><span>{t('profile')}</span></span>
+              <span>→</span>
+            </Link>
+          ))}
+        </section>
+      )}
       {feed.isPending && <LoadingState />}
       {feed.isError && <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />}
       {!feed.isPending && !feed.isError && all.length === 0 && <EmptyState title={t('noQuestions')} hint={t('noQuestionsHint')} />}
       {all.map((q) => <QuestionCard key={q.id} question={q} />)}
-      {feed.hasNextPage && (
-        <button type="button" className="secondary-button" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
-          {feed.isFetchingNextPage ? t('loading') : t('loadMore')}
-        </button>
-      )}
+      <PagingControl query={feed} />
     </Page>
   );
 }

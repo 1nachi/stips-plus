@@ -45,6 +45,10 @@ This keeps the same privacy promise as the Android app: no shared middle server 
 
 Settings includes a demo mode that uses bundled JSON fixtures from this repo. It makes no requests to Stips.
 
+## Browsing
+
+Feeds, chats, pen pals and profile lists load more automatically as you scroll. Turn this off in **Settings → Browsing** to use **Load more** buttons instead. Global search results show both tagged questions and matching people.
+
 ## Tests
 
 ```bash

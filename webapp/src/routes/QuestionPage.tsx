@@ -223,16 +223,17 @@ export function QuestionPage() {
     enabled: !!editQ && editQTagQuery.trim().length >= 2,
   });
 
-  if (q.isPending) return <Page title={t('loading')} back><LoadingState /></Page>;
-  if (q.isError || !q.data) return <Page title={t('errorTitle')} back><ErrorState error={q.error} onRetry={() => void q.refetch()} /></Page>;
-
-  const item = q.data;
   const list = useMemo(() => {
     const base = (a.data ?? []).filter((ans) => !blocks.isBlocked('ans', ans.id, ans.author.userId));
     if (sort === 'new') return [...base].sort((x, y) => (y.postedAt ?? 0) - (x.postedAt ?? 0));
     if (sort === 'votes') return [...base].sort((x, y) => y.score - x.score);
     return base;
   }, [a.data, sort, blockState]);
+
+  if (q.isPending) return <Page title={t('loading')} back><LoadingState /></Page>;
+  if (q.isError || !q.data) return <Page title={t('errorTitle')} back><ErrorState error={q.error} onRetry={() => void q.refetch()} /></Page>;
+
+  const item = q.data;
 
   async function shareQuestion() {
     const url = `https://stips.co.il/ask/${item.id}`;
