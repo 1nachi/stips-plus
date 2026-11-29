@@ -59,3 +59,11 @@ describe('tag feed helpers', () => {
     expect(sortFeedItems(hot, filtered).map((q) => q.id)).toEqual([2, 1]);
   });
 });
+
+describe('sanitizeHref', () => {
+  it('allows http/https and rejects other protocols', async () => {
+    const { sanitizeHref } = await import('../src/domain/text');
+    expect(sanitizeHref('https://example.com')).toBe('https://example.com/');
+    expect(sanitizeHref('javascript:alert(1)')).toBeNull();
+  });
+});

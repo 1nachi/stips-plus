@@ -93,4 +93,15 @@ describe('misc parsers', () => {
     expect(list[0].author.userId).toBe(7);
     expect(list[0].canDelete).toBe(true);
   });
+
+  it('parses profile chart points', async () => {
+    const { chartPoints } = await import('../src/domain/parsers');
+    expect(chartPoints({ chartData: [
+      { time: '2026/11/02 00:00:00', actionsCount: 3 },
+      { time: '2026/10/26 00:00:00', actionsCount: 1 },
+    ] })).toEqual([
+      { time: expect.any(Number), count: 1 },
+      { time: expect.any(Number), count: 3 },
+    ]);
+  });
 });

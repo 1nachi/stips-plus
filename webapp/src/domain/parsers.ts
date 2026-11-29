@@ -278,12 +278,13 @@ export function notifications(data: unknown): StipsNotification[] {
     }
     const html = htmlToPlain(str(n, 'contentHtml'));
     const msg = text(n, 'msgText')?.trim() || '';
+    const time = parseStipsTime(str(n, 'time'));
     return [{
       id,
       text: html || msg,
       type: str(n, 'type') ?? '',
       viewed: bool(n, 'viewed') ?? true,
-      time: parseStipsTime(str(n, 'time')),
+      time,
       target,
       note: html ? msg || null : null,
       pointsRemoved: Math.max(0, int(n, 'pointsRemoved') ?? 0),
