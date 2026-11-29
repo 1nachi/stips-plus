@@ -61,7 +61,7 @@ export function QuestionPage() {
     if (!hash) return;
     const answerId = Number(hash[1]);
     const exists = a.data.some((ans) => ans.id === answerId);
-    if (!exists) { showNotice(t('noResults')); return; }
+    if (!exists) { showNotice(t('noAnswers')); return; }
     const el = document.getElementById(`answer-${answerId}`);
     if (!el) return;
     setFocus(answerId);
@@ -73,10 +73,10 @@ export function QuestionPage() {
 
   function jumpTo(depth: number, index: number) {
     const target = list[index - depth];
-    if (!target) { showNotice(t('noResults')); return; }
+    if (!target) { showNotice(t('noAnswers')); return; }
     setFocus(target.id);
     const el = document.getElementById(`answer-${target.id}`);
-    if (!el) { showNotice(t('noResults')); return; }
+    if (!el) { showNotice(t('noAnswers')); return; }
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     (el.querySelector('button, [href], input, [tabindex]:not([tabindex="-1"])') as HTMLElement | null)?.focus?.();
   }
