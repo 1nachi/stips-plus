@@ -101,7 +101,7 @@ function ProfileBody({ userId, own = false }: { userId: number; own?: boolean })
           <div className="meta"><AuthorLine author={m.author} time={m.time} /></div>
           <p className="rich-text">{m.text}</p>
         </div>
-      )) : <EmptyState title={t('thanks')} hint={t('noQuestionsHint')} />)}
+      )) : <EmptyState title={t('thanks')} hint={t('noThanks')} />)}
     </>
   );
 }
