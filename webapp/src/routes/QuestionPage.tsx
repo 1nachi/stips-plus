@@ -7,7 +7,7 @@ import { useSettings } from '../state/settings';
 import { blocks } from '../state/blocks';
 import { checkAnswer } from '../domain/answerRules';
 import { exportThreadMarkdown } from '../domain/export';
-import { AnswerCard, AuthorLine, Chips, CoverImage, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
+import { AnswerCard, AuthorLine, Chips, CoverImage, Dialog, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
 import type { Answer, AnswerRevision, Question } from '../domain/models';
 
 export function QuestionPage() {
@@ -41,13 +41,6 @@ export function QuestionPage() {
   }
   useEffect(() => () => { if (noticeTimer.current) window.clearTimeout(noticeTimer.current); }, []);
 
-  function jumpTo(depth: number, index: number) {
-    const target = list[index - depth];
-    if (!target) return;
-    setFocus(target.id);
-    document.getElementById(`answer-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
-
   const history = useQuery({
     queryKey: ['answer-history', historyFor?.id],
     queryFn: () => answerRevisions(historyFor!.id),
@@ -56,6 +49,25 @@ export function QuestionPage() {
 
   const q = useQuery({ queryKey: ['question', questionId], queryFn: () => question(questionId), enabled: Number.isFinite(questionId) });
   const a = useQuery({ queryKey: ['answers', questionId], queryFn: () => answers(questionId), enabled: Number.isFinite(questionId) });
+
+  useEffect(() => {
+    if (!a.data?.length) return;
+    const hash = location.hash.match(/^#answer-(\d+)$/);
+    if (!hash) return;
+    const answerId = Number(hash[1]);
+    const el = document.getElementById(`answer-${answerId}`);
+    if (!el) return;
+    setFocus(answerId);
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    (el.querySelector('button, [href], input, [tabindex]:not([tabindex="-1"])') as HTMLElement | null)?.focus?.();
+  }, [a.data, location.hash]);
+
+  function jumpTo(depth: number, index: number) {
+    const target = list[index - depth];
+    if (!target) return;
+    setFocus(target.id);
+    document.getElementById(`answer-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 
   const invalidate = () => {
     void client.invalidateQueries({ queryKey: ['answers', questionId] });
@@ -324,45 +336,51 @@ export function QuestionPage() {
       )}
 
       {reportFor && (
-        <div className="card form" role="dialog" aria-label={t('report')}>
-          <h3>{t('report')}</h3>
-          <textarea aria-label={t('reportHint')} placeholder={t('reportHint')} value={reportText} onChange={(e) => setReportText(e.target.value)} />
-          <div className="answer-actions">
-            <button className="primary-button" type="button" disabled={reportText.trim().length < 5 || report.isPending}
-              onClick={() => report.mutate({ objType: reportFor.objType, id: reportFor.id, reason: reportText.trim() })}>{t('send')}</button>
-            <button className="secondary-button" type="button" onClick={() => setReportFor(null)}>{t('cancel')}</button>
+        <Dialog title={t('report')} onClose={() => setReportFor(null)}>
+          <div className="form">
+            <h3>{t('report')}</h3>
+            <textarea aria-label={t('reportHint')} placeholder={t('reportHint')} value={reportText} onChange={(e) => setReportText(e.target.value)} />
+            <div className="answer-actions">
+              <button className="primary-button" type="button" disabled={reportText.trim().length < 5 || report.isPending}
+                onClick={() => report.mutate({ objType: reportFor.objType, id: reportFor.id, reason: reportText.trim() })}>{t('send')}</button>
+              <button className="secondary-button" type="button" onClick={() => setReportFor(null)}>{t('cancel')}</button>
+            </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {historyFor && (
-        <div className="card" role="dialog" aria-label={t('history')}>
-          <h3>{t('history')}</h3>
-          {history.isPending && <LoadingState />}
-          {history.isError && <ErrorState error={history.error} onRetry={() => void history.refetch()} />}
-          {!history.isPending && !history.isError && (history.data?.length ?? 0) === 0 && <p>{t('historyEmpty')}</p>}
-          {history.data?.map((rev, i) => <RevisionCard key={i} revision={rev} />)}
-          <div className="answer-actions"><button className="secondary-button" type="button" onClick={() => setHistoryFor(null)}>{t('cancel')}</button></div>
-        </div>
+        <Dialog title={t('history')} onClose={() => setHistoryFor(null)}>
+          <div className="form">
+            <h3>{t('history')}</h3>
+            {history.isPending && <LoadingState />}
+            {history.isError && <ErrorState error={history.error} onRetry={() => void history.refetch()} />}
+            {!history.isPending && !history.isError && (history.data?.length ?? 0) === 0 && <p>{t('historyEmpty')}</p>}
+            {history.data?.map((rev, i) => <RevisionCard key={i} revision={rev} />)}
+            <div className="answer-actions"><button className="secondary-button" type="button" onClick={() => setHistoryFor(null)}>{t('cancel')}</button></div>
+          </div>
+        </Dialog>
       )}
 
       {exportOpen && (
-        <div className="card form" role="dialog" aria-label={t('exportThread')}>
-          <h3>{t('exportThread')}</h3>
-          <p>{t('exportHint')}</p>
-          <textarea aria-label={t('exportThread')} readOnly value={exportThreadMarkdown(item, list)} rows={10} />
-          <div className="answer-actions">
-            <button className="primary-button" type="button" onClick={() => void copyExport()}>{t('copy')}</button>
-            <button className="secondary-button" type="button" onClick={() => setExportOpen(false)}>{t('cancel')}</button>
+        <Dialog title={t('exportThread')} onClose={() => setExportOpen(false)}>
+          <div className="form">
+            <h3>{t('exportThread')}</h3>
+            <p>{t('exportHint')}</p>
+            <textarea aria-label={t('exportThread')} readOnly value={exportThreadMarkdown(item, list)} rows={10} />
+            <div className="answer-actions">
+              <button className="primary-button" type="button" onClick={() => void copyExport()}>{t('copy')}</button>
+              <button className="secondary-button" type="button" onClick={() => setExportOpen(false)}>{t('cancel')}</button>
+            </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {imageOpen && item.cover && (
-        <div className="lightbox" role="dialog" aria-label={item.title} onClick={() => setImageOpen(false)}>
+        <Dialog title={item.title || item.title || 'Question'} onClose={() => setImageOpen(false)}>
           <button type="button" className="icon-button lightbox-close" aria-label={t('cancel')} onClick={() => setImageOpen(false)}>×</button>
-          <img src={(item.cover.kind === 'stips' ? `https://cdn.stips.co.il/photos/z/${item.cover.photoId}.jpg` : item.cover.medium.replace(/([?&])w=\d+/, '$1w=1080'))} alt="" />
-        </div>
+          <img className="dialog-image" src={(item.cover.kind === 'stips' ? `https://cdn.stips.co.il/photos/z/${item.cover.photoId}.jpg` : item.cover.medium.replace(/([?&])w=\d+/, '$1w=1080'))} alt="" />
+        </Dialog>
       )}
     </Page>
   );
