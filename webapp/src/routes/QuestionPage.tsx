@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { answerRevisions, answers, editAnswer, hideItem, postAnswer, question, reportItem, sendFlower, setFollowing, setPinned, vote } from '../api/repository';
+import { answerRevisions, answers, deleteItem, detachAnswer, detachQuestion, editAnswer, hideItem, postAnswer, question, reportItem, sendFlower, setFollowing, setPinned, vote } from '../api/repository';
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
 import { blocks } from '../state/blocks';
@@ -30,6 +30,7 @@ export function QuestionPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [composerError, setComposerError] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [imageOpen, setImageOpen] = useState(false);
   const blockState = useSyncExternalStore(blocks.subscribe, blocks.getState);
   const noticeTimer = useRef<number | null>(null);
 
@@ -144,6 +145,21 @@ export function QuestionPage() {
     onSuccess: () => { setReportFor(null); setReportText(''); showNotice(t('reportSent')); },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: ({ objType, id }: { objType: 'ask' | 'ans'; id: number }) => deleteItem(objType, id),
+    onSuccess: (_v, vars) => {
+      if (vars.objType === 'ask') { showNotice(t('deleted')); navigate('/'); }
+      else { showNotice(t('deleted')); invalidate(); }
+    },
+    onError: () => showNotice(t('errorTitle')),
+  });
+
+  const detachMutation = useMutation({
+    mutationFn: ({ objType, id }: { objType: 'ask' | 'ans'; id: number }) => objType === 'ask' ? detachQuestion(id) : detachAnswer(id),
+    onSuccess: () => { showNotice(t('detached')); invalidate(); },
+    onError: () => showNotice(t('errorTitle')),
+  });
+
   if (q.isPending) return <Page title={t('loading')} back><LoadingState /></Page>;
   if (q.isError || !q.data) return <Page title={t('errorTitle')} back><ErrorState error={q.error} onRetry={() => void q.refetch()} /></Page>;
 
@@ -166,6 +182,15 @@ export function QuestionPage() {
 
   async function copyQuestionLink() {
     await navigator.clipboard?.writeText(`https://stips.co.il/ask/${item.id}`);
+    showNotice(t('copied'));
+  }
+
+  async function shareAnswer(answer: Answer) {
+    const url = `https://stips.co.il/ask/${item.id}#answer-${answer.id}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: item.title, text: answer.text.slice(0, 120), url }); return; } catch { /* ignore */ }
+    }
+    await navigator.clipboard?.writeText(url);
     showNotice(t('copied'));
   }
 
@@ -195,7 +220,7 @@ export function QuestionPage() {
       </div>
     }>
       {notice && <div className="notice" role="status">{notice}</div>}
-      <CoverImage question={item} large />
+      <CoverImage question={item} large onOpen={() => setImageOpen(true)} />
       <article className="card">
         <h2 className="hero-title">{item.title}</h2>
         {item.body && <p>{item.body}</p>}
@@ -215,6 +240,8 @@ export function QuestionPage() {
               📌 {item.userPinned ? t('unpin') : t('pin')}
             </button>
             <button type="button" className="chip" onClick={() => void setFollowing(item.id, true)}>🔔 {t('follow')}</button>
+            {item.canDelete && <button type="button" className="chip" onClick={() => { if (window.confirm(t('confirmDelete'))) deleteMutation.mutate({ objType: 'ask', id: item.id }); }}>{t('delete')}</button>}
+            {item.isOwner && <button type="button" className="chip" onClick={() => { if (window.confirm(t('confirmDetach'))) detachMutation.mutate({ objType: 'ask', id: item.id }); }}>{t('detach')}</button>}
           </div>
         )}
       </article>
@@ -257,6 +284,7 @@ export function QuestionPage() {
           onJump={(depth) => jumpTo(depth, index)}
           onEdit={answer.canEdit ? () => setEditing({ ...answer, text: answer.text }) : undefined}
           onCopy={() => { void navigator.clipboard?.writeText(answer.text); showNotice(t('copied')); }}
+          onShare={() => void shareAnswer(answer)}
           onHistory={answer.edited ? () => setHistoryFor(answer) : undefined}
           onReport={state.signedIn && answer.canReport ? () => { setReportFor({ objType: 'ans', id: answer.id }); setReportText(''); } : undefined}
           onHide={state.signedIn && !answer.isOwner ? () => {
@@ -271,6 +299,8 @@ export function QuestionPage() {
             showNotice(t('hideDone'));
             invalidate();
           } : undefined}
+          onDelete={state.signedIn && answer.canDelete ? () => { if (window.confirm(t('confirmDelete'))) deleteMutation.mutate({ objType: 'ans', id: answer.id }); } : undefined}
+          onDetach={state.signedIn && answer.isOwner ? () => { if (window.confirm(t('confirmDetach'))) detachMutation.mutate({ objType: 'ans', id: answer.id }); } : undefined}
         />
       ))}
 
@@ -325,6 +355,13 @@ export function QuestionPage() {
             <button className="primary-button" type="button" onClick={() => void copyExport()}>{t('copy')}</button>
             <button className="secondary-button" type="button" onClick={() => setExportOpen(false)}>{t('cancel')}</button>
           </div>
+        </div>
+      )}
+
+      {imageOpen && item.cover && (
+        <div className="lightbox" role="dialog" aria-label={item.title} onClick={() => setImageOpen(false)}>
+          <button type="button" className="icon-button lightbox-close" aria-label={t('cancel')} onClick={() => setImageOpen(false)}>×</button>
+          <img src={(item.cover.kind === 'stips' ? `https://cdn.stips.co.il/photos/z/${item.cover.photoId}.jpg` : item.cover.medium.replace(/([?&])w=\d+/, '$1w=1080'))} alt="" />
         </div>
       )}
     </Page>

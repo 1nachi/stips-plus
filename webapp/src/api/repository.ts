@@ -147,6 +147,20 @@ export async function deleteItem(objType: 'ask' | 'ans' | 'penfriendsitem', id: 
   }));
 }
 
+export async function detachQuestion(id: number): Promise<void> {
+  if (isDemo()) return;
+  await account(() => stipsCall('item.set_anonymous', {
+    apiParams: { objType: 'ask', id },
+  }));
+}
+
+export async function detachAnswer(id: number): Promise<void> {
+  if (isDemo()) return;
+  await account(() => stipsCall('item.set_anonymous', {
+    apiParams: { objType: 'ans', id },
+  }));
+}
+
 export async function vote(answerId: number, value: number): Promise<void> {
   if (isDemo()) return;
   await account(() => stipsCall('item.vote', {

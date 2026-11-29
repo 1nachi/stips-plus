@@ -57,10 +57,10 @@ export function AuthorLine({ author, time, suffix }: { author: Author; time?: nu
     : <span className="author">{content}</span>;
 }
 
-export function CoverImage({ question, large = false }: { question: Question; large?: boolean }) {
+export function CoverImage({ question, large = false, onOpen }: { question: Question; large?: boolean; onOpen?: () => void }) {
   const [failed, setFailed] = useState(false);
   if (!question.cover || failed) return null;
-  return (
+  const img = (
     <img
       className={large ? 'hero-cover' : 'cover'}
       src={coverUrl(question.cover, large ? 'large' : 'thumbnail')}
@@ -69,6 +69,7 @@ export function CoverImage({ question, large = false }: { question: Question; la
       onError={() => setFailed(true)}
     />
   );
+  return onOpen ? <button type="button" className="cover-button" onClick={onOpen}>{img}</button> : img;
 }
 
 export function QuestionCard({ question }: { question: Question }) {
@@ -96,7 +97,7 @@ export function QuestionCard({ question }: { question: Question }) {
   );
 }
 
-export function AnswerCard({ answer, highlight, onVote, onFlower, onEdit, onReply, onJump, onReport, onHide, onHideUser, onHistory, onCopy }: {
+export function AnswerCard({ answer, highlight, onVote, onFlower, onEdit, onReply, onJump, onReport, onHide, onHideUser, onHistory, onCopy, onShare, onDelete, onDetach }: {
   answer: Answer;
   highlight?: boolean;
   onVote?: (value: number) => void;
@@ -109,6 +110,9 @@ export function AnswerCard({ answer, highlight, onVote, onFlower, onEdit, onRepl
   onHideUser?: () => void;
   onHistory?: () => void;
   onCopy?: () => void;
+  onShare?: () => void;
+  onDelete?: () => void;
+  onDetach?: () => void;
 }) {
   const { t } = useSettings();
   const depth = replyDepth(answer.text);
@@ -120,17 +124,20 @@ export function AnswerCard({ answer, highlight, onVote, onFlower, onEdit, onRepl
         {answer.byAsker && <span className="pill">{t('asker')}</span>}
         {answer.isOwner && <span className="pill">{t('you')}</span>}
         {answer.edited && <span>{t('edited')}</span>}
-        {(onReport || onHide || onHideUser || onHistory || onCopy) && (
+        {(onReport || onHide || onHideUser || onHistory || onCopy || onShare || onDelete || onDetach) && (
           <button type="button" className="icon-button" aria-label="Menu" style={{ marginInlineStart: 'auto' }} onClick={() => setMenu((v) => !v)}>⋮</button>
         )}
       </div>
       {menu && (
         <div className="chips" style={{ marginBlockEnd: 8 }}>
           {onCopy && <button type="button" className="chip" onClick={() => { onCopy(); setMenu(false); }}>{t('copy')}</button>}
+          {onShare && <button type="button" className="chip" onClick={() => { onShare(); setMenu(false); }}>{t('share')}</button>}
           {answer.edited && onHistory && <button type="button" className="chip" onClick={() => { onHistory(); setMenu(false); }}>{t('history')}</button>}
           {onReport && <button type="button" className="chip" onClick={() => { onReport(); setMenu(false); }}>{t('report')}</button>}
           {onHide && <button type="button" className="chip" onClick={() => { onHide(); setMenu(false); }}>{t('hide')}</button>}
           {onHideUser && <button type="button" className="chip" onClick={() => { onHideUser(); setMenu(false); }}>{t('hideUser')}</button>}
+          {onDetach && <button type="button" className="chip" onClick={() => { onDetach(); setMenu(false); }}>{t('detach')}</button>}
+          {onDelete && <button type="button" className="chip" onClick={() => { onDelete(); setMenu(false); }}>{t('delete')}</button>}
         </div>
       )}
       {depth !== null && onJump && (
