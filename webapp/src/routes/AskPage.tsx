@@ -40,7 +40,7 @@ export function AskPage() {
   }, [step, tags]);
 
   if (!state.signedIn) {
-    return <Page title={t('ask')} back><ErrorState error={undefined} /><button className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button></Page>;
+    return <Page title={t('ask')} back><div className="state"><span className="glyph">◉</span><strong>{t('signIn')}</strong></div><button className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button></Page>;
   }
 
   const addTag = (tag: string) => {

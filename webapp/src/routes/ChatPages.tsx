@@ -5,6 +5,7 @@ import { conversations, newerMessages, searchUsers, sendMessage, thread } from '
 import { session } from '../api/session';
 import { ApiError } from '../api/errors';
 import { useSettings } from '../state/settings';
+import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { Avatar, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
 import { formatAgo } from '../domain/time';
 import type { ChatMessage } from '../domain/models';
@@ -22,13 +23,14 @@ export function ChatsPage() {
     enabled: query.trim().length > 1,
   });
   const chats = useQuery({ queryKey: ['conversations'], queryFn: () => conversations(), enabled: state.signedIn });
+  const pull = usePullToRefresh(async () => { await Promise.all([chats.refetch(), client.invalidateQueries({ queryKey: ['unread'] })]); });
 
   useEffect(() => {
     if (state.signedIn) void client.invalidateQueries({ queryKey: ['unread'] });
   }, [state.signedIn, client]);
 
   return (
-    <Page title={t('chats')} actions={
+    <Page title={t('chats')} pull={pull} actions={
       <button type="button" className="icon-button" aria-label={t('refresh')} onClick={() => { void chats.refetch(); void client.invalidateQueries({ queryKey: ['unread'] }); }}>⟳</button>
     }>
       <form onSubmit={(event) => event.preventDefault()}>

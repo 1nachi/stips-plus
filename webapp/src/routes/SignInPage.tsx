@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
-import { ErrorState, Page } from '../components/ui';
+import { Page } from '../components/ui';
 
 export function SignInPage() {
   const { t } = useSettings();
@@ -45,7 +45,7 @@ export function SignInPage() {
           <input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
         <button type="submit" className="primary-button" disabled={busy}>{busy ? t('signingIn') : t('signIn')}</button>
-        {error && <ErrorState error={undefined} />}
+        {error && <div className="notice" role="alert">{t('errorTitle')}</div>}
       </form>
       <button type="button" className="secondary-button" onClick={() => navigate(-1)}>{t('guest')}</button>
       <p className="notice">{t('relayHint')} {t('unofficial')}</p>

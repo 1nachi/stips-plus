@@ -37,7 +37,8 @@ export function NotificationsPage() {
       {state.signedIn && query.data?.length === 0 && <EmptyState title={t('noNotifications')} hint={t('noNotificationsHint')} />}
       {state.signedIn && query.data && query.data.some((n) => !n.viewed) && <div className="meta"><strong>{t('new')}</strong></div>}
       {query.data?.map((n, index) => {
-        const to = n.target?.kind === 'question' ? `/question/${n.target.id}`
+        const to = n.target?.kind === 'question'
+          ? `/question/${n.target.id}${n.target.answerId ? `#answer-${n.target.answerId}` : ''}`
           : n.target?.kind === 'profile' ? `/user/${n.target.id}` : null;
         const prev = query.data?.[index - 1];
         const showViewed = n.viewed && (!prev || !prev.viewed);
@@ -52,7 +53,7 @@ export function NotificationsPage() {
         );
         return (
           <div key={n.id}>
-            {showViewed && <div className="meta">{t('noNotificationsHint')}</div>}
+            {showViewed && <div className="meta"><strong>{t('earlier')}</strong></div>}
             {to ? <Link className="list-row" to={to}>{content}</Link> : <div className="list-row">{content}</div>}
           </div>
         );

@@ -70,3 +70,19 @@ export function replyDepth(value: string): number | null {
   if (!match || !/\^/.test(match[0])) return null;
   return match[1] ? Number(match[1]) : (match[0].match(/\^/g) ?? []).length;
 }
+
+const urlRe = /https?:\/\/[^\s<>"')]+/g;
+
+export function linkifyText(value: string): Array<{ type: 'text' | 'link'; value: string }> {
+  const parts: Array<{ type: 'text' | 'link'; value: string }> = [];
+  let last = 0;
+  for (const match of value.matchAll(urlRe)) {
+    const index = match.index ?? 0;
+    const raw = match[0].replace(/[),.!?;:]+$/g, '');
+    if (index > last) parts.push({ type: 'text', value: value.slice(last, index) });
+    parts.push({ type: 'link', value: raw });
+    last = index + raw.length;
+  }
+  if (last < value.length) parts.push({ type: 'text', value: value.slice(last) });
+  return parts.length ? parts : [{ type: 'text', value }];
+}

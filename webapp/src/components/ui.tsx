@@ -4,7 +4,7 @@ import { useSettings } from '../state/settings';
 import { session } from '../api/session';
 import { ApiError } from '../api/errors';
 import { avatarUrl, coverUrl, type Answer, type Author, type Question } from '../domain/models';
-import { replyDepth } from '../domain/text';
+import { linkifyText, replyDepth } from '../domain/text';
 import { formatAgo } from '../domain/time';
 
 export function IconButton({ label, children, onClick }: { label: string; children: ReactNode; onClick?: () => void }) {
@@ -154,7 +154,9 @@ export function AnswerCard({ answer, highlight, onVote, onFlower, onEdit, onRepl
           ↥ {t('replyTo')} {depth}
         </button>
       )}
-      <p>{answer.text}</p>
+      <p className="rich-text">{linkifyText(answer.text).map((part, i) => part.type === 'link'
+        ? <a key={i} href={part.value} target="_blank" rel="noreferrer noopener">{part.value}</a>
+        : <span key={i}>{part.value}</span>)}</p>
       {answer.links.map((link) => (
         <a key={link.url} href={link.url} target="_blank" rel="noreferrer noopener">🔗 {link.title || link.url}</a>
       ))}

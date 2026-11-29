@@ -261,7 +261,10 @@ export function notifications(data: unknown): StipsNotification[] {
     const targetId = long(n, 'linkItemId');
     let target: StipsNotification['target'] = null;
     if (targetId !== null) {
-      if (str(n, 'linkPageName') === 'ask') target = { kind: 'question', id: targetId };
+      if (str(n, 'linkPageName') === 'ask') {
+        const answerId = long(n, 'linkItemExtraId') ?? long(n, 'answerId') ?? long(n, 'answer_id');
+        target = { kind: 'question', id: targetId, answerId };
+      }
       if (str(n, 'linkPageName') === 'profile') target = { kind: 'profile', id: targetId };
     }
     const html = htmlToPlain(str(n, 'contentHtml'));

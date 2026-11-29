@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { profilePage, updateBio, userProfile, userQuestions } from '../api/repository';
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
+import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { Avatar, Chips, EmptyState, ErrorState, LoadingState, Page, QuestionCard } from '../components/ui';
 
 function Credibility({ points }: { points: number }) {
@@ -98,10 +99,12 @@ export function ProfilePage() {
   const { t } = useSettings();
   const navigate = useNavigate();
   const location = useLocation();
+  const client = useQueryClient();
   const state = useSyncExternalStore(session.subscribe, session.getState);
 
+  const pull = usePullToRefresh(async () => { if (state.userId) await Promise.all([client.invalidateQueries({ queryKey: ['user', state.userId] }), client.invalidateQueries({ queryKey: ['profile', state.userId] })]); });
   return (
-    <Page title={t('profile')} actions={
+    <Page title={t('profile')} pull={state.signedIn ? pull : undefined} actions={
       <button type="button" className="icon-button" aria-label={t('settings')} onClick={() => navigate('/settings')}>⚙</button>
     }>
       {state.signedIn && state.userId !== null ? (
@@ -130,6 +133,6 @@ export function UserProfilePage() {
   const { t } = useSettings();
   const userId = Number(id);
   return <Page title={t('profile')} back>
-    {Number.isFinite(userId) ? <ProfileBody userId={userId} /> : <ErrorState error={undefined} />}
+    {Number.isFinite(userId) ? <ProfileBody userId={userId} /> : <ErrorState error={new Error('Invalid profile')} />}
   </Page>;
 }

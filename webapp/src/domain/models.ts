@@ -165,7 +165,7 @@ export interface StipsNotification {
   type: string;
   viewed: boolean;
   time: number | null;
-  target: { kind: 'question' | 'profile'; id: number } | null;
+  target: { kind: 'question' | 'profile'; id: number; answerId?: number | null } | null;
   note: string | null;
   pointsRemoved: number;
   raw?: string;
