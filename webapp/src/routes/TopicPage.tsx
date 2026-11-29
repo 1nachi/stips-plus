@@ -13,7 +13,12 @@ export function TopicPage() {
     queryKey: ['topic', topic],
     queryFn: ({ pageParam }) => feedPage({ topic, page: pageParam }),
     initialPageParam: 1,
-    getNextPageParam: (lastPage, _all, pageParam) => lastPage.length >= 20 ? pageParam + 1 : undefined,
+    getNextPageParam: (lastPage, allPages, pageParam) => {
+      if (lastPage.length === 0) return undefined;
+      const seen = new Set(allPages.flat().map((q) => q.id));
+      const newCount = lastPage.filter((q) => !seen.has(q.id)).length;
+      return newCount > 0 && lastPage.length >= 20 ? pageParam + 1 : undefined;
+    },
     enabled: !!topic,
   });
   const pull = usePullToRefresh(() => feed.refetch());
@@ -26,7 +31,7 @@ export function TopicPage() {
       {!feed.isPending && !feed.isError && all.length === 0 && <EmptyState title={t('noQuestions')} hint={t('noQuestionsHint')} />}
       {all.map((q) => <QuestionCard key={q.id} question={q} />)}
       {feed.hasNextPage && (
-        <button type="button" className="secondary-button" onClick={() => void feed.fetchNextPage()}>
+        <button type="button" className="secondary-button" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
           {feed.isFetchingNextPage ? t('loading') : t('loadMore')}
         </button>
       )}
