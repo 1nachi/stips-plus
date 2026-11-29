@@ -26,7 +26,12 @@ export function HomePage() {
       page: pageParam,
     }),
     initialPageParam: 1,
-    getNextPageParam: (lastPage, _all, pageParam) => lastPage.length >= 20 ? pageParam + 1 : undefined,
+    getNextPageParam: (lastPage, allPages, pageParam) => {
+      if (lastPage.length === 0) return undefined;
+      const seen = new Set(allPages.flat().map((q) => q.id));
+      const newCount = lastPage.filter((q) => !seen.has(q.id)).length;
+      return newCount > 0 && lastPage.length >= 20 ? pageParam + 1 : undefined;
+    },
   });
 
   const hot = useQuery({ queryKey: ['hot'], queryFn: () => feedPage({ sort: 'hot' }) });
@@ -94,7 +99,7 @@ export function HomePage() {
       )}
       {shown.map((q) => <QuestionCard key={q.id} question={q} />)}
       {questions.hasNextPage && (
-        <button type="button" className="secondary-button" onClick={() => void questions.fetchNextPage()}>
+        <button type="button" className="secondary-button" disabled={questions.isFetchingNextPage} onClick={() => void questions.fetchNextPage()}>
           {questions.isFetchingNextPage ? t('loading') : t('loadMore')}
         </button>
       )}
