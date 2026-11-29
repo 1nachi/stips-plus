@@ -78,7 +78,7 @@ export function CoverImage({ question, large = false, onOpen }: { question: Ques
       onError={() => setFailed(true)}
     />
   );
-  return onOpen ? <button type="button" className="cover-button" onClick={onOpen}>{img}</button> : img;
+  return onOpen ? <button type="button" className="cover-button" aria-label={question.title || 'Cover'} onClick={onOpen}>{img}</button> : img;
 }
 
 export function QuestionCard({ question }: { question: Question }) {

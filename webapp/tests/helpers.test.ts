@@ -67,3 +67,11 @@ describe('sanitizeHref', () => {
     expect(sanitizeHref('javascript:alert(1)')).toBeNull();
   });
 });
+
+describe('sanitizeHref', () => {
+  it('rejects javascript urls', async () => {
+    const { sanitizeHref } = await import('../src/domain/text');
+    expect(sanitizeHref('javascript:alert(1)')).toBeNull();
+    expect(sanitizeHref('https://stips.co.il/ask/1')).toBe('https://stips.co.il/ask/1');
+  });
+});
