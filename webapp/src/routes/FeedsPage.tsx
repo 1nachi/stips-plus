@@ -156,7 +156,7 @@ export function FeedsPage() {
             </div>
             {editor.order === 'hot' && <div className="field"><label>{t('hotWindow')}</label><Chips value={editor.window} onChange={(v) => updateEditor({ window: v as HotWindow })} options={[{ value: 'week', label: t('week') }, { value: 'month', label: t('month') }]} /></div>}
             <label className="chip"><input type="checkbox" checked={editor.unansweredOnly} onChange={(e) => updateEditor({ unansweredOnly: e.target.checked })} /> {t('unansweredOnly')}</label>
-            {!valid(cleaned(editor)) && <div className="notice" role="status">{t('missingFields')}</div>}
+            {!valid(cleaned(editor)) && <div className="notice" role="status">{t('answerEmpty')}</div>}
             <div className="answer-actions">
               <button className="primary-button" type="button" disabled={!valid(cleaned(editor))} onClick={saveEditor}>{t('save')}</button>
               <button className="secondary-button" type="button" onClick={() => setEditor(null)}>{t('cancel')}</button>
