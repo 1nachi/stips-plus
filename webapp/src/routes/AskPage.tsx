@@ -4,7 +4,7 @@ import { askQuestion, galleryPhotos, suggestedTags } from '../api/repository';
 import { session } from '../api/session';
 import { useSyncExternalStore } from 'react';
 import { useSettings } from '../state/settings';
-import { Chips, ErrorState, LoadingState, Page } from '../components/ui';
+import { Chips, LoadingState, Page } from '../components/ui';
 import { stripEmojis } from '../domain/text';
 
 export function AskPage() {
@@ -127,7 +127,7 @@ export function AskPage() {
             ))}
           </div>
           {busy && <LoadingState />}
-          {error && <ErrorState error={undefined} />}
+          {error && <div className="notice" role="alert">{t('errorTitle')}</div>}
           <div className="answer-actions">
             <button type="button" className="secondary-button" onClick={() => setStep(1)}>{t('back')}</button>
             <button type="button" className="primary-button" disabled={busy} onClick={() => void submit()}>{busy ? t('posting') : t('post')}</button>

@@ -7,7 +7,7 @@ import { tagFeeds } from '../state/tagFeeds';
 import { cleaned, cleanTags, feedLabel, matchesFeed, MAX_TAGS, sortFeedItems, valid, type FeedOrder, type HotWindow, type TagFeed } from '../domain/tagFeed';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
-import { Chips, EmptyState, ErrorState, LoadingState, Page, QuestionCard } from '../components/ui';
+import { Chips, Dialog, EmptyState, ErrorState, LoadingState, Page, QuestionCard } from '../components/ui';
 
 type FeedTab = 'new' | 'hot' | 'unanswered';
 
@@ -133,29 +133,30 @@ export function FeedsPage() {
       )}
 
       {editor && (
-        <div className="card form" role="dialog" aria-label={t('editFeed')}>
-          <h3>{editor.name && feeds.some((f) => f.id === editor.id) ? t('editFeed') : t('createFeed')}</h3>
-          <div className="field"><label>{t('feedName')}</label><input value={editor.name} onChange={(e) => updateEditor({ name: e.target.value })} /></div>
-          <div className="field"><label>{t('feedEmoji')}</label><input value={editor.emoji} onChange={(e) => updateEditor({ emoji: e.target.value })} /></div>
-          <div className="field"><label>{t('feedTags')}</label>
-            <div className="chips">{editor.tags.map((tag) => <button key={tag} type="button" className="chip" onClick={() => updateEditor({ tags: editor.tags.filter((x) => x !== tag) })}>#{tag} ×</button>)}</div>
-            <input value={tagQuery} onChange={(e) => setTagQuery(e.target.value)} placeholder={t('addTag')} />
-            {suggestions.data && suggestions.data.length > 0 && <div className="chips">{suggestions.data.map((tag) => <button key={tag} type="button" className="chip" onClick={() => addEditorTag(tag)}>#{tag}</button>)}</div>}
+        <Dialog title={editor.name && feeds.some((f) => f.id === editor.id) ? t('editFeed') : t('createFeed')} onClose={() => setEditor(null)}>
+          <div className="form">
+            <div className="field"><label>{t('feedName')}</label><input value={editor.name} maxLength={30} onChange={(e) => updateEditor({ name: e.target.value })} /></div>
+            <div className="field"><label>{t('feedEmoji')}</label><input value={editor.emoji} maxLength={4} onChange={(e) => updateEditor({ emoji: e.target.value })} /></div>
+            <div className="field"><label>{t('feedTags')}</label>
+              <div className="chips">{editor.tags.map((tag) => <button key={tag} type="button" className="chip" onClick={() => updateEditor({ tags: editor.tags.filter((x) => x !== tag) })}>#{tag} ×</button>)}</div>
+              <input value={tagQuery} onChange={(e) => setTagQuery(e.target.value)} placeholder={t('addTag')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addEditorTag(tagQuery); } }} />
+              {suggestions.data && suggestions.data.length > 0 && <div className="chips">{suggestions.data.map((tag) => <button key={tag} type="button" className="chip" onClick={() => addEditorTag(tag)}>#{tag}</button>)}</div>}
+            </div>
+            <div className="field"><label>{t('feedExcluded')}</label>
+              <div className="chips">{editor.excluded.map((tag) => <button key={tag} type="button" className="chip" onClick={() => updateEditor({ excluded: editor.excluded.filter((x) => x !== tag) })}>#{tag} ×</button>)}</div>
+              <input placeholder={t('addTag')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const v = (e.target as HTMLInputElement).value; updateEditor({ excluded: cleanTags([...editor.excluded, v], 15) }); (e.target as HTMLInputElement).value = ''; } }} />
+            </div>
+            <div className="field"><label>{t('feedOrder')}</label>
+              <Chips value={editor.order} onChange={(v) => updateEditor({ order: v as FeedOrder })} options={[{ value: 'new', label: t('new') }, { value: 'hot', label: t('hot') }, { value: 'mixed', label: t('mixed') }]} />
+            </div>
+            {editor.order === 'hot' && <div className="field"><label>{t('hotWindow')}</label><Chips value={editor.window} onChange={(v) => updateEditor({ window: v as HotWindow })} options={[{ value: 'week', label: t('week') }, { value: 'month', label: t('month') }]} /></div>}
+            <label className="chip"><input type="checkbox" checked={editor.unansweredOnly} onChange={(e) => updateEditor({ unansweredOnly: e.target.checked })} /> {t('unansweredOnly')}</label>
+            <div className="answer-actions">
+              <button className="primary-button" type="button" disabled={!valid(cleaned(editor))} onClick={saveEditor}>{t('save')}</button>
+              <button className="secondary-button" type="button" onClick={() => setEditor(null)}>{t('cancel')}</button>
+            </div>
           </div>
-          <div className="field"><label>{t('feedExcluded')}</label>
-            <div className="chips">{editor.excluded.map((tag) => <button key={tag} type="button" className="chip" onClick={() => updateEditor({ excluded: editor.excluded.filter((x) => x !== tag) })}>#{tag} ×</button>)}</div>
-            <input placeholder={t('addTag')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const v = (e.target as HTMLInputElement).value; updateEditor({ excluded: cleanTags([...editor.excluded, v], 15) }); (e.target as HTMLInputElement).value = ''; } }} />
-          </div>
-          <div className="field"><label>{t('feedOrder')}</label>
-            <Chips value={editor.order} onChange={(v) => updateEditor({ order: v as FeedOrder })} options={[{ value: 'new', label: t('new') }, { value: 'hot', label: t('hot') }, { value: 'mixed', label: t('mixed') }]} />
-          </div>
-          {editor.order === 'hot' && <div className="field"><label>{t('hotWindow')}</label><Chips value={editor.window} onChange={(v) => updateEditor({ window: v as HotWindow })} options={[{ value: 'week', label: t('week') }, { value: 'month', label: t('month') }]} /></div>}
-          <label className="chip"><input type="checkbox" checked={editor.unansweredOnly} onChange={(e) => updateEditor({ unansweredOnly: e.target.checked })} /> {t('unansweredOnly')}</label>
-          <div className="answer-actions">
-            <button className="primary-button" type="button" disabled={!valid(cleaned(editor))} onClick={saveEditor}>{t('save')}</button>
-            <button className="secondary-button" type="button" onClick={() => setEditor(null)}>{t('cancel')}</button>
-          </div>
-        </div>
+        </Dialog>
       )}
     </Page>
   );

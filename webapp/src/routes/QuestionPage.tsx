@@ -411,16 +411,16 @@ export function QuestionPage() {
         <Dialog title={t('editQuestion')} onClose={() => setEditQ(null)}>
           <div className="form">
             <h3>{t('editQuestion')}</h3>
-            <div className="field"><label>{t('askTitle')}</label><input value={editQ.title} onChange={(e) => setEditQ({ ...editQ, title: e.target.value })} /></div>
-            <div className="field"><label>{t('askBody')}</label><textarea value={editQ.body} onChange={(e) => setEditQ({ ...editQ, body: e.target.value })} /></div>
+            <div className="field"><label>{t('askTitle')}</label><input value={editQ.title} onChange={(e) => setEditQ({ ...editQ, title: e.target.value })} maxLength={300} /></div>
+            <div className="field"><label>{t('askBody')}</label><textarea value={editQ.body} onChange={(e) => setEditQ({ ...editQ, body: e.target.value })} maxLength={10_000} /></div>
             <div className="field"><label>{t('askLink')}</label><input value={editQ.link ?? ''} onChange={(e) => setEditQ({ ...editQ, link: e.target.value || null })} /></div>
             <div className="field"><label>{t('tags')}</label>
               <div className="chips">{editQ.topics.map((tag) => <button key={tag} type="button" className="chip" onClick={() => setEditQ({ ...editQ, topics: editQ.topics.filter((x) => x !== tag) })}>#{tag} ×</button>)}</div>
-              <input value={editQTagQuery} onChange={(e) => setEditQTagQuery(e.target.value)} placeholder={t('addTag')} />
-              {editQTags.data && editQTags.data.length > 0 && <div className="chips">{editQTags.data.map((tag) => <button key={tag} type="button" className="chip" onClick={() => { if (!editQ.topics.includes(tag)) setEditQ({ ...editQ, topics: [...editQ.topics, tag] }); setEditQTagQuery(''); }}>#{tag}</button>)}</div>}
+              <input value={editQTagQuery} onChange={(e) => setEditQTagQuery(e.target.value)} placeholder={t('addTag')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const clean = e.currentTarget.value.trim(); if (clean && !editQ.topics.includes(clean) && editQ.topics.length < 15) setEditQ({ ...editQ, topics: [...editQ.topics, clean] }); setEditQTagQuery(''); } }} />
+              {editQTags.data && editQTags.data.length > 0 && <div className="chips">{editQTags.data.map((tag) => <button key={tag} type="button" className="chip" onClick={() => { if (!editQ.topics.includes(tag) && editQ.topics.length < 15) setEditQ({ ...editQ, topics: [...editQ.topics, tag] }); setEditQTagQuery(''); }}>#{tag}</button>)}</div>}
             </div>
             <div className="answer-actions">
-              <button className="primary-button" type="button" disabled={editQuestionMutation.isPending || !editQ.title.trim() || editQ.topics.length === 0} onClick={() => editQuestionMutation.mutate(editQ)}>{t('save')}</button>
+              <button className="primary-button" type="button" disabled={editQuestionMutation.isPending || !editQ.title.trim() || editQ.topics.length === 0 || editQ.title.length > 300 || editQ.body.length > 10_000} onClick={() => editQuestionMutation.mutate({ ...editQ, title: editQ.title.trim(), body: editQ.body.trim(), link: editQ.link?.trim() || null, topics: editQ.topics.map((x) => x.trim()).filter(Boolean).slice(0, 15) })}>{t('save')}</button>
               <button className="secondary-button" type="button" onClick={() => setEditQ(null)}>{t('cancel')}</button>
             </div>
           </div>
