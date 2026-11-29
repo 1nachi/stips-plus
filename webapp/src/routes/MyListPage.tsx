@@ -19,7 +19,12 @@ export function MyListPage() {
     queryFn: ({ pageParam }) => feedPage({ myList: key, page: pageParam }),
     enabled: state.signedIn,
     initialPageParam: 1,
-    getNextPageParam: (lastPage, _all, pageParam) => lastPage.length >= 20 ? pageParam + 1 : undefined,
+    getNextPageParam: (lastPage, allPages, pageParam) => {
+      if (lastPage.length === 0) return undefined;
+      const seen = new Set(allPages.flat().map((q) => q.id));
+      const newCount = lastPage.filter((q) => !seen.has(q.id)).length;
+      return newCount > 0 && lastPage.length >= 20 ? pageParam + 1 : undefined;
+    },
   });
   const pull = usePullToRefresh(() => query.refetch());
 

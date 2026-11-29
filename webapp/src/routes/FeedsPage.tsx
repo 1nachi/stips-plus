@@ -37,7 +37,12 @@ export function FeedsPage() {
       return feedPage({ sort: tab === 'hot' ? 'hot' : 'new', topic: topic ?? undefined, page: pageParam });
     },
     initialPageParam: 1,
-    getNextPageParam: (lastPage, _all, pageParam) => lastPage.length > 0 ? pageParam + 1 : undefined,
+    getNextPageParam: (lastPage, allPages, pageParam) => {
+      if (lastPage.length === 0) return undefined;
+      const seen = new Set(allPages.flat().map((q) => q.id));
+      const newCount = lastPage.filter((q) => !seen.has(q.id)).length;
+      return newCount > 0 ? pageParam + 1 : undefined;
+    },
   });
 
   const suggestions = useQuery({
