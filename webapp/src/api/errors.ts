@@ -45,6 +45,10 @@ export class ApiError extends Error {
       (!TRANSIENT.has(this.code) && !!this.serverMessage && SIGNED_OUT_WORDS.some((w) => this.serverMessage!.includes(w)));
   }
 
+  isAuth(): boolean {
+    return this.looksSignedOut;
+  }
+
   static forHttp(status: number): ApiError {
     if (status === 429) return new ApiError(ApiCode.RATE_LIMITED, 'HTTP 429');
     if (status === 403) return new ApiError(ApiCode.BLOCKED, 'HTTP 403');

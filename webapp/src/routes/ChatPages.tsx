@@ -1,16 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { conversations, searchUsers, sendMessage, thread } from '../api/repository';
+import { conversations, newerMessages, searchUsers, sendMessage, thread } from '../api/repository';
 import { session } from '../api/session';
-import { useSyncExternalStore } from 'react';
+import { ApiError } from '../api/errors';
 import { useSettings } from '../state/settings';
 import { Avatar, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
 import { formatAgo } from '../domain/time';
+import type { ChatMessage } from '../domain/models';
 
 export function ChatsPage() {
   const { t, settings } = useSettings();
   const navigate = useNavigate();
+  const client = useQueryClient();
   const state = useSyncExternalStore(session.subscribe, session.getState);
   const [query, setQuery] = useState('');
   const people = useQuery({
@@ -20,9 +22,13 @@ export function ChatsPage() {
   });
   const chats = useQuery({ queryKey: ['conversations'], queryFn: () => conversations(), enabled: state.signedIn });
 
+  useEffect(() => {
+    if (state.signedIn) void client.invalidateQueries({ queryKey: ['unread'] });
+  }, [state.signedIn, client]);
+
   return (
     <Page title={t('chats')} actions={
-      <button type="button" className="icon-button" aria-label={t('refresh')} onClick={() => void chats.refetch()}>⟳</button>
+      <button type="button" className="icon-button" aria-label={t('refresh')} onClick={() => { void chats.refetch(); void client.invalidateQueries({ queryKey: ['unread'] }); }}>⟳</button>
     }>
       <form onSubmit={(event) => event.preventDefault()}>
         <input className="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('searchPeople')} aria-label={t('searchPeople')} />
@@ -37,7 +43,7 @@ export function ChatsPage() {
       ))}
       {!state.signedIn && <button type="button" className="primary-button" onClick={() => navigate('/signin')}>{t('signIn')}</button>}
       {state.signedIn && chats.isPending && <LoadingState />}
-      {state.signedIn && chats.isError && <ErrorState onRetry={() => void chats.refetch()} />}
+      {state.signedIn && chats.isError && <ErrorState error={chats.error} onRetry={() => void chats.refetch()} />}
       {state.signedIn && chats.data?.length === 0 && <EmptyState title={t('noChats')} hint={t('noChatsHint')} />}
       {chats.data?.map((chat) => chat.other.userId && (
         <Link key={chat.other.userId} className="list-row"
@@ -65,23 +71,72 @@ export function ConversationPage() {
   const [searchParams] = useSearchParams();
   const name = searchParams.get('name') ?? '';
   const [text, setText] = useState('');
+  const [sendError, setSendError] = useState<string | null>(null);
+  const logRef = useRef<HTMLDivElement | null>(null);
   const messages = useQuery({
-    queryKey: ['thread', otherId], queryFn: () => thread(otherId),
-    enabled: Number.isFinite(otherId) && state.signedIn, refetchInterval: 3_000,
+    queryKey: ['thread', otherId],
+    queryFn: async () => {
+      const existing = client.getQueryData<ChatMessage[]>(['thread', otherId]) ?? [];
+      if (existing.length > 0) {
+        const afterId = existing[existing.length - 1]?.id ?? 0;
+        const incoming = await newerMessages(otherId, afterId);
+        if (incoming.length === 0) return existing;
+        const seen = new Set(existing.map((m) => m.id));
+        return [...existing, ...incoming.filter((m) => !seen.has(m.id))].sort((a, b) => a.id - b.id);
+      }
+      return thread(otherId);
+    },
+    enabled: Number.isFinite(otherId) && state.signedIn,
+    refetchInterval: 3_000,
   });
+
+  useEffect(() => {
+    if (state.signedIn) void client.invalidateQueries({ queryKey: ['unread'] });
+  }, [state.signedIn, otherId, client]);
+
   const send = useMutation({
-    mutationFn: () => sendMessage(otherId, text),
-    onSuccess: () => { setText(''); void client.invalidateQueries({ queryKey: ['thread', otherId] }); },
+    mutationFn: (draft: string) => sendMessage(otherId, draft),
+    onMutate: async (draft) => {
+      setSendError(null);
+      await client.cancelQueries({ queryKey: ['thread', otherId] });
+      const previous = client.getQueryData<ChatMessage[]>(['thread', otherId]);
+      const tempId = -Date.now();
+      const temp: ChatMessage = { id: tempId, text: draft, time: Date.now(), fromUserId: state.userId, toUserId: otherId };
+      client.setQueryData<ChatMessage[]>(['thread', otherId], (old = []) => [...old, temp]);
+      setText('');
+      return { previous, tempId };
+    },
+    onError: (error, draft, ctx) => {
+      if (ctx?.previous) client.setQueryData(['thread', otherId], ctx.previous);
+      setText(draft);
+      setSendError(error instanceof ApiError && error.isAuth() ? t('sessionExpired') : t('sendFailed'));
+    },
+    onSuccess: (newId, _draft, ctx) => {
+      if (newId && ctx?.tempId) {
+        client.setQueryData<ChatMessage[]>(['thread', otherId], (old = []) => old.map((m) => m.id === ctx.tempId ? { ...m, id: newId } : m));
+      }
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ['conversations'] });
+      void client.invalidateQueries({ queryKey: ['unread'] });
+    },
   });
 
   const list = messages.data ?? [];
-  const grouped: { day: string; items: typeof list }[] = [];
-  for (const message of list) {
-    const day = message.time ? new Date(message.time).toLocaleDateString(settings.lang === 'he' ? 'he-IL' : 'en-US') : '';
-    const last = grouped[grouped.length - 1];
-    if (last?.day === day) last.items.push(message);
-    else grouped.push({ day, items: [message] });
-  }
+  useEffect(() => {
+    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' });
+  }, [list.length, otherId]);
+
+  const grouped = useMemo(() => {
+    const result: { day: string; items: ChatMessage[] }[] = [];
+    for (const message of list) {
+      const day = message.time ? new Date(message.time).toLocaleDateString(settings.lang === 'he' ? 'he-IL' : 'en-US') : '';
+      const last = result[result.length - 1];
+      if (last?.day === day) last.items.push(message);
+      else result.push({ day, items: [message] });
+    }
+    return result;
+  }, [list, settings.lang]);
 
   return (
     <Page title={name || t('chats')} back actions={
@@ -89,9 +144,9 @@ export function ConversationPage() {
     }>
       {!state.signedIn && <button type="button" className="primary-button" onClick={() => navigate('/signin')}>{t('signIn')}</button>}
       {messages.isPending && <LoadingState />}
-      {messages.isError && <ErrorState onRetry={() => void messages.refetch()} />}
-      {messages.data?.length === 0 && <EmptyState title={t('noChats')} hint={t('noChatsHint')} />}
-      <div className="chat-log">
+      {messages.isError && <ErrorState error={messages.error} onRetry={() => void messages.refetch()} />}
+      {state.signedIn && !messages.isPending && !messages.isError && list.length === 0 && <EmptyState title={t('noChats')} hint={t('noChatsHint')} />}
+      <div className="chat-log" ref={logRef} aria-live="polite">
         {grouped.map((group) => (
           <div key={group.day}>
             <div className="day-sep">{group.day}</div>
@@ -105,9 +160,12 @@ export function ConversationPage() {
         ))}
       </div>
       {state.signedIn && (
-        <form className="composer" onSubmit={(event) => { event.preventDefault(); if (text.trim()) send.mutate(); }}>
-          <textarea aria-label={t('typeMessage')} placeholder={t('typeMessage')} value={text} onChange={(e) => setText(e.target.value)} />
+        <form className="composer" onSubmit={(event) => { event.preventDefault(); const draft = text.trim(); if (draft && !send.isPending) send.mutate(draft); }}>
+          <textarea aria-label={t('typeMessage')} placeholder={t('typeMessage')} value={text}
+            onChange={(e) => { setText(e.target.value); if (sendError) setSendError(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const draft = text.trim(); if (draft && !send.isPending) send.mutate(draft); } }} />
           <button type="submit" className="primary-button" disabled={!text.trim() || send.isPending}>{t('send')}</button>
+          {sendError && <div className="notice" role="alert">{sendError}</div>}
         </form>
       )}
     </Page>

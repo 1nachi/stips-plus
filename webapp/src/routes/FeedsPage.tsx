@@ -147,7 +147,7 @@ export function FeedsPage() {
       )}
 
       {feed.isPending && <LoadingState />}
-      {feed.isError && <ErrorState onRetry={() => void feed.refetch()} />}
+      {feed.isError && <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />}
       {!feed.isPending && !feed.isError && shown.length === 0 && <EmptyState title={t('noQuestions')} hint={t('noQuestionsHint')} />}
       {shown.map((q) => <QuestionCard key={q.id} question={q} />)}
       {feed.hasNextPage && (

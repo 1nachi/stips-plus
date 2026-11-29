@@ -26,7 +26,7 @@ export function MyListPage() {
   return (
     <Page title={title} back>
       {query.isPending && <LoadingState />}
-      {query.isError && <ErrorState onRetry={() => void query.refetch()} />}
+      {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
       {!query.isPending && !query.isError && items.length === 0 && (
         <EmptyState title={t('noQuestions')} hint={t('noQuestionsHint')} />
       )}

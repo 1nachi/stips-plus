@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSettings } from '../state/settings';
+import { session } from '../api/session';
+import { ApiError } from '../api/errors';
 import { avatarUrl, coverUrl, type Answer, type Author, type Question } from '../domain/models';
 import { replyDepth } from '../domain/text';
 import { formatAgo } from '../domain/time';
@@ -163,14 +165,34 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return <div className="state"><span className="glyph" aria-hidden="true">✧</span><strong>{title}</strong>{hint && <span>{hint}</span>}</div>;
 }
 
-export function ErrorState({ onRetry }: { onRetry?: () => void }) {
+export function ErrorState({ error, onRetry }: { error?: unknown; onRetry?: () => void }) {
   const { t } = useSettings();
+  const navigate = useNavigate();
+  const auth = error instanceof ApiError && error.isAuth();
   return (
     <div className="state" role="alert">
       <span className="glyph" aria-hidden="true">!</span>
-      <strong>{t('errorTitle')}</strong>
-      <span>{t('errorHint')}</span>
-      {onRetry && <button type="button" className="secondary-button" onClick={onRetry}>{t('retry')}</button>}
+      <strong>{auth ? t('sessionExpired') : t('errorTitle')}</strong>
+      <span>{auth ? '' : t('errorHint')}</span>
+      {auth ? (
+        <button type="button" className="secondary-button" onClick={() => navigate('/signin')}>{t('signInAgain')}</button>
+      ) : onRetry ? (
+        <button type="button" className="secondary-button" onClick={onRetry}>{t('retry')}</button>
+      ) : null}
+    </div>
+  );
+}
+
+export function SessionExpiredBanner() {
+  const { t } = useSettings();
+  const navigate = useNavigate();
+  return (
+    <div className="notice" role="status">
+      <span>{t('sessionExpired')}</span>
+      <div className="answer-actions">
+        <button type="button" className="primary-button" onClick={() => navigate('/signin')}>{t('signInAgain')}</button>
+        <button type="button" className="secondary-button" onClick={() => session.ackExpired()}>{t('cancel')}</button>
+      </div>
     </div>
   );
 }

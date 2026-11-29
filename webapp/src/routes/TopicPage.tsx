@@ -20,7 +20,7 @@ export function TopicPage() {
   return (
     <Page title={topic ? `#${topic}` : t('topics')} back>
       {feed.isPending && <LoadingState />}
-      {feed.isError && <ErrorState onRetry={() => void feed.refetch()} />}
+      {feed.isError && <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />}
       {!feed.isPending && !feed.isError && all.length === 0 && <EmptyState title={t('noQuestions')} hint={t('noQuestionsHint')} />}
       {all.map((q) => <QuestionCard key={q.id} question={q} />)}
       {feed.hasNextPage && (

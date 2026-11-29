@@ -40,7 +40,7 @@ export function PenPalsPage() {
         <button type="button" className="primary-button" onClick={() => navigate('/signin')}>{t('signIn')}</button>
       )}
       {posts.isPending && <LoadingState />}
-      {posts.isError && <ErrorState onRetry={() => void posts.refetch()} />}
+      {posts.isError && <ErrorState error={posts.error} onRetry={() => void posts.refetch()} />}
       {!posts.isPending && !posts.isError && (posts.data ?? []).length === 0 && (
         <EmptyState title={t('penPals')} hint={t('penPalHint')} />
       )}

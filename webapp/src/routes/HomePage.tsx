@@ -84,7 +84,7 @@ export function HomePage() {
       )}
 
       {questions.isPending && <LoadingState />}
-      {questions.isError && <ErrorState onRetry={() => void questions.refetch()} />}
+      {questions.isError && <ErrorState error={questions.error} onRetry={() => void questions.refetch()} />}
       {!questions.isPending && !questions.isError && shown.length === 0 && (
         <EmptyState title={t('noQuestions')} hint={t('noQuestionsHint')} />
       )}

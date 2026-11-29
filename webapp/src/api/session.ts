@@ -23,11 +23,12 @@ export interface SessionState {
   flowers: number | null;
   safeFilter: boolean;
   ban: { message: string | null; endsText: string | null } | null;
+  expired: boolean;
 }
 
 const EMPTY: SessionState = {
   signedIn: false, token: null, userId: null, nickname: null, points: null,
-  flowers: null, safeFilter: true, ban: null,
+  flowers: null, safeFilter: true, ban: null, expired: false,
 };
 
 interface Stored {
@@ -82,7 +83,9 @@ class SessionStore {
         ...EMPTY, signedIn: true, token: stored.token, userId: stored.userId,
         nickname: stored.nickname ?? null, points: stored.points ?? null, safeFilter: stored.safeFilter ?? true,
       };
-      void this.ensureSession().catch(() => undefined);
+      void this.ensureSession().catch((error) => {
+        if (error instanceof ApiError && error.isAuth()) this.expire(true);
+      });
     } catch {
       sessionStorage.removeItem(KEY);
     }
@@ -95,7 +98,7 @@ class SessionStore {
       this.loggedInAt = this.confirmedAt;
       this.emit({
         signedIn: true, token: 'demo-token', userId: demoAuthor.userId,
-        nickname: demoAuthor.nickname, points: demoProfile.points, flowers: 12, ban: null,
+        nickname: demoAuthor.nickname, points: demoProfile.points, flowers: 12, ban: null, expired: false,
       });
       this.save();
       return;
@@ -110,7 +113,7 @@ class SessionStore {
     this.loggedInAt = this.confirmedAt;
     this.emit({
       signedIn: true, token: result.token, userId: result.userId,
-      nickname: result.nickname, safeFilter: result.safeFilter, ban: null,
+      nickname: result.nickname, safeFilter: result.safeFilter, ban: null, expired: false,
     });
     this.save();
     await Promise.all([this.refreshProfile(), this.refreshAccount()]);
@@ -133,7 +136,7 @@ class SessionStore {
         apiParams: { auth_token: token }, forcePost: true,
       });
       if (loginRejected(data)) {
-        this.expire();
+        this.expire(true);
         throw new ApiError(ApiCode.NOT_SIGNED_IN);
       }
       const result = login(data);
@@ -142,6 +145,7 @@ class SessionStore {
       this.liveToken = nextToken;
       this.confirmedAt = at;
       this.loggedInAt = at;
+      this.emit({ expired: false });
       if (nextToken !== token) {
         this.emit({ token: nextToken, userId: result.userId, safeFilter: result.safeFilter });
         this.save();
@@ -197,12 +201,22 @@ class SessionStore {
 
   /** Account calls restore the session first and retry once if Stips says the user is signed out. */
   async withSession<T>(verify: boolean, block: () => Promise<T>): Promise<T> {
-    await this.ensureSession(verify);
+    try {
+      await this.ensureSession(verify);
+    } catch (error) {
+      if (error instanceof ApiError && error.isAuth()) this.expire(true);
+      throw error;
+    }
     try {
       return await block();
     } catch (error) {
       if (!(error instanceof ApiError) || !error.looksSignedOut) throw error;
-      await this.ensureSession(true);
+      try {
+        await this.ensureSession(true);
+      } catch (refreshError) {
+        if (refreshError instanceof ApiError && refreshError.isAuth()) this.expire(true);
+        throw refreshError;
+      }
       return block();
     }
   }
@@ -215,20 +229,25 @@ class SessionStore {
         // Signing out locally still succeeds.
       }
     }
-    this.expire();
+    this.expire(false);
   }
 
-  private expire(): void {
+  private expire(expired = false): void {
     this.liveToken = null;
     this.confirmedAt = 0;
     this.loggedInAt = 0;
-    this.state = EMPTY;
+    this.state = { ...EMPTY, expired };
     try {
       sessionStorage.removeItem(KEY);
     } catch {
       // Ignore storage failures.
     }
     this.listeners.forEach((listener) => listener());
+  }
+
+  ackExpired(): void {
+    if (!this.state.expired) return;
+    this.emit({ expired: false });
   }
 
   private withLock<T>(block: () => Promise<T>): Promise<T> {

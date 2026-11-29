@@ -144,7 +144,7 @@ export function QuestionPage() {
   });
 
   if (q.isPending) return <Page title={t('loading')} back><LoadingState /></Page>;
-  if (q.isError || !q.data) return <Page title={t('errorTitle')} back><ErrorState onRetry={() => void q.refetch()} /></Page>;
+  if (q.isError || !q.data) return <Page title={t('errorTitle')} back><ErrorState error={q.error} onRetry={() => void q.refetch()} /></Page>;
 
   const item = q.data;
   const list = useMemo(() => {
@@ -224,7 +224,7 @@ export function QuestionPage() {
       ]} />
 
       {a.isPending && <LoadingState />}
-      {a.isError && <ErrorState onRetry={() => void a.refetch()} />}
+      {a.isError && <ErrorState error={a.error} onRetry={() => void a.refetch()} />}
       {!a.isPending && !a.isError && list.length === 0 && (
         <EmptyState title={t('noAnswers')} hint={t('noAnswersHint')} />
       )}
@@ -308,7 +308,7 @@ export function QuestionPage() {
         <div className="card" role="dialog" aria-label={t('history')}>
           <h3>{t('history')}</h3>
           {history.isPending && <LoadingState />}
-          {history.isError && <ErrorState onRetry={() => void history.refetch()} />}
+          {history.isError && <ErrorState error={history.error} onRetry={() => void history.refetch()} />}
           {!history.isPending && !history.isError && (history.data?.length ?? 0) === 0 && <p>{t('historyEmpty')}</p>}
           {history.data?.map((rev, i) => <RevisionCard key={i} revision={rev} />)}
           <div className="answer-actions"><button className="secondary-button" type="button" onClick={() => setHistoryFor(null)}>{t('cancel')}</button></div>

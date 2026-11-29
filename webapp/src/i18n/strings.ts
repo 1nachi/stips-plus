@@ -51,7 +51,8 @@ const he = {
   flower: 'פרח', reply: 'תגובה',
   typeAnswer: 'כתבו תשובה…', typeMessage: 'כתבו הודעה…',
   loading: 'טוען…', loadMore: 'טעינת עוד', endOfList: 'זה הכל לעת עתה',
-  languageChanged: 'השפה השתנתה', signedOut: 'יצאתם מהחשבון',
+  languageChanged: 'השפה השתנתה', signedOut: 'יצאתם מהחשבון', sessionExpired: 'החיבור פג. כדאי להתחבר שוב.', signInAgain: 'התחברות מחדש',
+  sendFailed: 'השליחה נכשלה', newMessages: 'הודעות חדשות',
 } as const;
 
 export type StringKey = keyof typeof he;
@@ -107,7 +108,8 @@ const en: Record<StringKey, string> = {
   flower: 'Flower', reply: 'Reply',
   typeAnswer: 'Write an answer…', typeMessage: 'Write a message…',
   loading: 'Loading…', loadMore: 'Load more', endOfList: "That's all for now",
-  languageChanged: 'Language changed', signedOut: 'Signed out',
+  languageChanged: 'Language changed', signedOut: 'Signed out', sessionExpired: 'Your session expired. Please sign in again.', signInAgain: 'Sign in again',
+  sendFailed: 'Message failed to send', newMessages: 'New messages',
 };
 
 export function translate(lang: Lang, key: StringKey): string {

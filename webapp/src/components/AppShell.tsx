@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { session } from '../api/session';
 import { unreadCounts } from '../api/repository';
 import { rateGuard, RateGuard } from '../api/rateGuard';
+import { ApiError } from '../api/errors';
+import { SessionExpiredBanner } from './ui';
 import { useSettings } from '../state/settings';
 import type { StringKey } from '../i18n/strings';
 
@@ -37,6 +39,7 @@ export function AppShell() {
     queryKey: ['unread'],
     queryFn: unreadCounts,
     enabled: state.signedIn,
+    retry: (failureCount, error) => !(error instanceof ApiError && error.isAuth()) && failureCount < 1,
     refetchInterval: () => rateGuard.allowBackground() ? 10_000 : 30_000,
     staleTime: 5_000,
   });
@@ -44,10 +47,11 @@ export function AppShell() {
   return (
     <div className="app">
       <RateLimitBanner />
+      {state.expired && <SessionExpiredBanner />}
       <Outlet />
       <nav className="bottom-nav" aria-label={t('home')}>
         {tabs.map((tab) => {
-          const badge = tab.key === 'chats' ? counts?.messages : tab.key === 'profile' ? undefined : undefined;
+          const badge = tab.key === 'chats' ? counts?.messages : undefined;
           return (
             <NavLink key={tab.to} to={tab.to} end={tab.to === '/'} className="tab" aria-label={t(tab.key)}>
               <span className="glyph" aria-hidden="true">{tab.glyph}</span>
