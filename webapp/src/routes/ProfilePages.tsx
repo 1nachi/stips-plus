@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { profilePage, thanksWall, updateBio, userProfile, userQuestions } from '../api/repository';
+import { deleteThanks, profilePage, thanksWall, updateBio, userProfile, userQuestions, writeThanks } from '../api/repository';
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
@@ -26,10 +26,19 @@ function ProfileBody({ userId, own = false }: { userId: number; own?: boolean })
   const [activity, setActivity] = useState<ActivityKind>('asked');
   const [editingBio, setEditingBio] = useState(false);
   const [bioDraft, setBioDraft] = useState('');
+  const [thanksText, setThanksText] = useState('');
   const profile = useQuery({ queryKey: ['profile', userId], queryFn: () => userProfile(userId) });
   const page = useQuery({ queryKey: ['profile-page', userId], queryFn: () => profilePage(userId) });
   const list = useQuery({ queryKey: ['user-questions', userId, activity], queryFn: () => userQuestions(userId, activity) });
   const thanks = useQuery({ queryKey: ['thanks', userId], queryFn: () => thanksWall(userId, 1) });
+  const writeThanksMutation = useMutation({
+    mutationFn: (text: string) => writeThanks(userId, text),
+    onSuccess: () => { setThanksText(''); void thanks.refetch(); },
+  });
+  const deleteThanksMutation = useMutation({
+    mutationFn: (id: number) => deleteThanks(id),
+    onSuccess: () => { void thanks.refetch(); },
+  });
   const bioMutation = useMutation({
     mutationFn: (text: string) => updateBio(text),
     onSuccess: async (_v, text) => {
@@ -94,11 +103,20 @@ function ProfileBody({ userId, own = false }: { userId: number; own?: boolean })
         : <EmptyState title={t('noQuestions')} hint={own ? t('noQuestionsHint') : undefined} />)}
 
       <h2 className="section-title">{t('thanks')}</h2>
+      {!own && session.getState().signedIn && (
+        <form className="form" onSubmit={(e) => { e.preventDefault(); const text = thanksText.trim(); if (text) writeThanksMutation.mutate(text); }}>
+          <div className="field"><label htmlFor={`thanks-${userId}`}>{t('writeThanks')}</label><textarea id={`thanks-${userId}`} value={thanksText} onChange={(e) => setThanksText(e.target.value)} placeholder={t('thanksPlaceholder')} maxLength={500} /></div>
+          <button className="secondary-button" type="submit" disabled={!thanksText.trim() || writeThanksMutation.isPending}>{t('send')}</button>
+        </form>
+      )}
       {thanks.isPending && <LoadingState />}
       {thanks.isError && <ErrorState error={thanks.error} onRetry={() => void thanks.refetch()} />}
       {!thanks.isPending && !thanks.isError && (thanks.data?.length ? thanks.data.map((m) => (
         <div key={m.id} className="card">
-          <div className="meta"><AuthorLine author={m.author} time={m.time} /></div>
+          <div className="meta">
+            <AuthorLine author={m.author} time={m.time} />
+            {m.canDelete && <button type="button" className="chip" style={{ marginInlineStart: 'auto' }} disabled={deleteThanksMutation.isPending} onClick={() => { if (window.confirm(t('confirmDelete'))) deleteThanksMutation.mutate(m.id); }}>{t('delete')}</button>}
+          </div>
           <p className="rich-text">{m.text}</p>
         </div>
       )) : <EmptyState title={t('thanks')} hint={t('noThanks')} />)}

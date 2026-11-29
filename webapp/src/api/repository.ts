@@ -387,3 +387,19 @@ export async function thanksWall(userId: number, page = 1): Promise<ThanksMessag
     apiParams: { objType: 'thanksmsg', userid: userId, page },
   }));
 }
+
+export async function writeThanks(userId: number, text: string): Promise<void> {
+  if (isDemo()) return;
+  await account(() => stipsCall('omniobj', {
+    restAction: 'PUT',
+    omniobj: { objType: 'thanksmsg', data: { msg: text, touserid: userId } },
+  }));
+}
+
+export async function deleteThanks(messageId: number): Promise<void> {
+  if (isDemo()) return;
+  await account(() => stipsCall('omniobj', {
+    restAction: 'DELETE',
+    omniobj: { objType: 'thanksmsg', data: { id: messageId } },
+  }));
+}
