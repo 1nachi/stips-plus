@@ -108,7 +108,10 @@ export function QuestionPage() {
       return { previous };
     },
     onError: (_err, _draft, ctx) => { if (ctx?.previous) client.setQueryData(['answers', questionId], ctx.previous); },
-    onSuccess: () => { setText(''); setLink(''); setAnonymous(false); },
+    onSuccess: () => {
+      setText(''); setLink(''); setAnonymous(false);
+      window.setTimeout(() => (document.getElementById('answer-composer') as HTMLElement | null)?.focus(), 0);
+    },
     onSettled: invalidate,
   });
 
