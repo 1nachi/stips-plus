@@ -140,16 +140,16 @@ export function FeedsPage() {
       {editor && (
         <Dialog title={editor.name && feeds.some((f) => f.id === editor.id) ? t('editFeed') : t('createFeed')} onClose={() => setEditor(null)}>
           <div className="form">
-            <div className="field"><label>{t('feedName')}</label><input value={editor.name} maxLength={30} onChange={(e) => updateEditor({ name: e.target.value })} /></div>
-            <div className="field"><label>{t('feedEmoji')}</label><input value={editor.emoji} maxLength={4} onChange={(e) => updateEditor({ emoji: e.target.value })} /></div>
-            <div className="field"><label>{t('feedTags')}</label>
+            <div className="field"><label htmlFor="feed-name">{t('feedName')}</label><input id="feed-name" value={editor.name} maxLength={30} onChange={(e) => updateEditor({ name: e.target.value })} /></div>
+            <div className="field"><label htmlFor="feed-emoji">{t('feedEmoji')}</label><input id="feed-emoji" value={editor.emoji} maxLength={4} onChange={(e) => updateEditor({ emoji: e.target.value })} /></div>
+            <div className="field"><label htmlFor="feed-tags">{t('feedTags')}</label>
               <div className="chips">{editor.tags.map((tag) => <button key={tag} type="button" className="chip" onClick={() => updateEditor({ tags: editor.tags.filter((x) => x !== tag) })}>#{tag} ×</button>)}</div>
-              <input value={tagQuery} onChange={(e) => setTagQuery(e.target.value)} placeholder={t('addTag')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addEditorTag(tagQuery); } }} />
+              <input id="feed-tags" value={tagQuery} onChange={(e) => setTagQuery(e.target.value)} placeholder={t('addTag')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addEditorTag(tagQuery); } }} />
               {suggestions.data && suggestions.data.length > 0 && <div className="chips">{suggestions.data.map((tag) => <button key={tag} type="button" className="chip" onClick={() => addEditorTag(tag)}>#{tag}</button>)}</div>}
             </div>
-            <div className="field"><label>{t('feedExcluded')}</label>
+            <div className="field"><label htmlFor="feed-excluded">{t('feedExcluded')}</label>
               <div className="chips">{editor.excluded.map((tag) => <button key={tag} type="button" className="chip" onClick={() => updateEditor({ excluded: editor.excluded.filter((x) => x !== tag) })}>#{tag} ×</button>)}</div>
-              <input placeholder={t('addTag')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const v = (e.target as HTMLInputElement).value; updateEditor({ excluded: cleanTags([...editor.excluded, v], 15) }); (e.target as HTMLInputElement).value = ''; } }} />
+              <input id="feed-excluded" placeholder={t('addTag')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const v = (e.target as HTMLInputElement).value; updateEditor({ excluded: cleanTags([...editor.excluded, v], 15) }); (e.target as HTMLInputElement).value = ''; } }} />
             </div>
             <div className="field"><label>{t('feedOrder')}</label>
               <Chips value={editor.order} onChange={(v) => updateEditor({ order: v as FeedOrder })} options={[{ value: 'new', label: t('new') }, { value: 'hot', label: t('hot') }, { value: 'mixed', label: t('mixed') }]} />
