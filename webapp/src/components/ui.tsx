@@ -125,7 +125,7 @@ export function AnswerCard({ answer, highlight, onVote, onFlower, onEdit, onRepl
         {answer.isOwner && <span className="pill">{t('you')}</span>}
         {answer.edited && <span>{t('edited')}</span>}
         {(onReport || onHide || onHideUser || onHistory || onCopy || onShare || onDelete || onDetach) && (
-          <button type="button" className="icon-button" aria-label="Menu" style={{ marginInlineStart: 'auto' }} onClick={() => setMenu((v) => !v)}>⋮</button>
+          <button type="button" className="icon-button" aria-label={t("menu")} style={{ marginInlineStart: 'auto' }} onClick={() => setMenu((v) => !v)}>⋮</button>
         )}
       </div>
       {menu && (

@@ -35,7 +35,7 @@ export function PenPalsPage() {
         }}>
           <textarea aria-label={t('writePenPal')} placeholder={t('writePenPal')} value={text} onChange={(e) => setText(e.target.value)} />
           <button type="submit" className="primary-button" disabled={!text.trim() || post.isPending}>{t('send')}</button>
-          {post.isError && <ErrorState />}
+          {post.isError && <ErrorState error={post.error} />}
         </form>
       ) : (
         <button type="button" className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button>

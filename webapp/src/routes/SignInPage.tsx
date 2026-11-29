@@ -45,7 +45,7 @@ export function SignInPage() {
           <input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
         <button type="submit" className="primary-button" disabled={busy}>{busy ? t('signingIn') : t('signIn')}</button>
-        {error && <ErrorState />}
+        {error && <ErrorState error={undefined} />}
       </form>
       <button type="button" className="secondary-button" onClick={() => navigate(-1)}>{t('guest')}</button>
       <p className="notice">{t('relayHint')} {t('unofficial')}</p>

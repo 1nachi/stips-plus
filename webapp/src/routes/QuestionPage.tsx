@@ -329,7 +329,7 @@ export function QuestionPage() {
           <button className="primary-button" type="submit" disabled={post.isPending || !text.trim()}>
             {post.isPending ? t('posting') : t('answer')}
           </button>
-          {post.isError && <ErrorState />}
+          {post.isError && <ErrorState error={post.error} />}
         </form>
       ) : (
         <button type="button" className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button>

@@ -40,7 +40,7 @@ export function AskPage() {
   }, [step, tags]);
 
   if (!state.signedIn) {
-    return <Page title={t('ask')} back><ErrorState /><button className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button></Page>;
+    return <Page title={t('ask')} back><ErrorState error={undefined} /><button className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button></Page>;
   }
 
   const addTag = (tag: string) => {
@@ -127,7 +127,7 @@ export function AskPage() {
             ))}
           </div>
           {busy && <LoadingState />}
-          {error && <ErrorState />}
+          {error && <ErrorState error={undefined} />}
           <div className="answer-actions">
             <button type="button" className="secondary-button" onClick={() => setStep(1)}>{t('back')}</button>
             <button type="button" className="primary-button" disabled={busy} onClick={() => void submit()}>{busy ? t('posting') : t('post')}</button>
