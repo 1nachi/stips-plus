@@ -6,6 +6,7 @@ import { session } from '../api/session';
 import { tagFeeds } from '../state/tagFeeds';
 import { cleaned, cleanTags, feedLabel, MAX_TAGS, valid, type FeedOrder, type HotWindow, type TagFeed } from '../domain/tagFeed';
 import { useSettings } from '../state/settings';
+import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { Chips, EmptyState, ErrorState, LoadingState, Page, QuestionCard } from '../components/ui';
 import type { Question } from '../domain/models';
 
@@ -71,6 +72,7 @@ export function FeedsPage() {
     queryFn: () => suggestedTags(tagQuery),
     enabled: !!editor && tagQuery.trim().length >= 2,
   });
+  const pull = usePullToRefresh(() => feed.refetch());
 
   const all = feed.data?.pages.flat() ?? [];
   const deduped = useMemo(() => {
@@ -102,8 +104,9 @@ export function FeedsPage() {
   }
 
   return (
-    <Page title={t('feeds')} actions={
+    <Page title={t('feeds')} pull={pull} actions={
       <div className="chips">
+        <button type="button" className="icon-button" aria-label={t('refresh')} onClick={() => void feed.refetch()}>⟳</button>
         <button type="button" className="chip" onClick={() => openNewFeed(topic)}>{t('createFeed')}</button>
         <button type="button" className="icon-button" aria-label={t('ask')} onClick={() => navigate(state.signedIn ? '/ask' : '/signin')}>＋</button>
       </div>

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { answerRevisions, answers, deleteItem, detachAnswer, detachQuestion, editAnswer, hideItem, postAnswer, question, reportItem, sendFlower, setFollowing, setPinned, vote } from '../api/repository';
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
+import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { blocks } from '../state/blocks';
 import { checkAnswer } from '../domain/answerRules';
 import { exportThreadMarkdown } from '../domain/export';
@@ -49,6 +50,7 @@ export function QuestionPage() {
 
   const q = useQuery({ queryKey: ['question', questionId], queryFn: () => question(questionId), enabled: Number.isFinite(questionId) });
   const a = useQuery({ queryKey: ['answers', questionId], queryFn: () => answers(questionId), enabled: Number.isFinite(questionId) });
+  const pull = usePullToRefresh(async () => { await Promise.all([q.refetch(), a.refetch()]); });
 
   useEffect(() => {
     if (!a.data?.length) return;
@@ -223,7 +225,7 @@ export function QuestionPage() {
   }
 
   return (
-    <Page title={item.title || t('answers')} back actions={
+    <Page title={item.title || t('answers')} back pull={pull} actions={
       <div className="chips">
         <button type="button" className="icon-button" aria-label={t('share')} onClick={() => void shareQuestion()}>⇪</button>
         <button type="button" className="chip" onClick={() => void copyQuestionLink()}>{t('copyLink')}</button>

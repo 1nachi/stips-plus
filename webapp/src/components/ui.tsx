@@ -15,10 +15,12 @@ export function IconButton({ label, children, onClick }: { label: string; childr
   );
 }
 
-export function Page({ title, children, back = false, actions }: {
+export function Page({ title, children, back = false, actions, pull }: {
   title: string; children: ReactNode; back?: boolean; actions?: ReactNode;
+  pull?: { pulling: number; refreshing: boolean };
 }) {
   const navigate = useNavigate();
+  const { t } = useSettings();
   return (
     <>
       <header className="top-bar">
@@ -26,7 +28,14 @@ export function Page({ title, children, back = false, actions }: {
         <h1>{title}</h1>
         {actions}
       </header>
-      <main className="screen">{children}</main>
+      <main className="screen">
+        {pull && (pull.pulling > 0 || pull.refreshing) && (
+          <div className="pull-indicator" style={{ height: pull.refreshing ? 42 : pull.pulling, opacity: pull.refreshing ? 1 : Math.min(1, pull.pulling / 60) }}>
+            <span>{pull.refreshing || pull.pulling > 60 ? t('refreshing') : t('pullToRefresh')}</span>
+          </div>
+        )}
+        {children}
+      </main>
     </>
   );
 }

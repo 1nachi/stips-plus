@@ -6,6 +6,7 @@ import { session } from '../api/session';
 import { tagFeeds } from '../state/tagFeeds';
 import { feedLabel } from '../domain/tagFeed';
 import { useSettings } from '../state/settings';
+import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { Chips, EmptyState, ErrorState, LoadingState, Page, QuestionCard } from '../components/ui';
 
 export function HomePage() {
@@ -30,6 +31,7 @@ export function HomePage() {
 
   const hot = useQuery({ queryKey: ['hot'], queryFn: () => feedPage({ sort: 'hot' }) });
   const sections = useQuery({ queryKey: ['home-sections'], queryFn: () => homeSections(1, state.signedIn) });
+  const pull = usePullToRefresh(async () => { await Promise.all([questions.refetch(), hot.refetch(), sections.refetch()]); });
 
   const all = questions.data?.pages.flat() ?? [];
   const shown = tab === 'unanswered' ? all.filter((q) => q.answerCount === 0) : all;
@@ -39,8 +41,10 @@ export function HomePage() {
   return (
     <Page
       title={t('appName')}
+      pull={pull}
       actions={
         <>
+          <button type="button" className="icon-button" aria-label={t('refresh')} onClick={() => { void questions.refetch(); void hot.refetch(); void sections.refetch(); }}>⟳</button>
           <button type="button" className="icon-button" aria-label={t('notifications')} onClick={() => navigate('/notifications')}>🔔</button>
           <button type="button" className="icon-button" aria-label={t('ask')} onClick={() => navigate(state.signedIn ? '/ask' : '/signin')}>＋</button>
         </>
