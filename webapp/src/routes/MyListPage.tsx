@@ -4,6 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { feedPage } from '../api/repository';
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
+import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { EmptyState, ErrorState, LoadingState, Page, QuestionCard } from '../components/ui';
 
 export function MyListPage() {
@@ -20,11 +21,12 @@ export function MyListPage() {
     initialPageParam: 1,
     getNextPageParam: (lastPage, _all, pageParam) => lastPage.length >= 20 ? pageParam + 1 : undefined,
   });
+  const pull = usePullToRefresh(() => query.refetch());
 
   const items = query.data?.pages.flat() ?? [];
 
   return (
-    <Page title={title} back>
+    <Page title={title} back pull={pull}>
       {query.isPending && <LoadingState />}
       {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
       {!query.isPending && !query.isError && items.length === 0 && (

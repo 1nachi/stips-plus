@@ -161,6 +161,14 @@ export async function detachAnswer(id: number): Promise<void> {
   }));
 }
 
+export async function editQuestion(id: number, title: string, body: string, tags: string[], link: string | null): Promise<void> {
+  if (isDemo()) return;
+  await account(() => stipsCall('omniobj', {
+    restAction: 'POST',
+    omniobj: { objType: 'ask', data: { id, q: title, text_content: body, tagslist: tags, q_link: link ?? '' } },
+  }));
+}
+
 export async function vote(answerId: number, value: number): Promise<void> {
   if (isDemo()) return;
   await account(() => stipsCall('item.vote', {

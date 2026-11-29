@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { answerRevisions, answers, deleteItem, detachAnswer, detachQuestion, editAnswer, hideItem, postAnswer, question, reportItem, sendFlower, setFollowing, setPinned, vote } from '../api/repository';
+import { answerRevisions, answers, deleteItem, detachAnswer, detachQuestion, editAnswer, editQuestion, hideItem, postAnswer, question, reportItem, sendFlower, setFollowing, setPinned, suggestedTags, vote } from '../api/repository';
 import { session } from '../api/session';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
@@ -32,6 +32,8 @@ export function QuestionPage() {
   const [composerError, setComposerError] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
+  const [editQ, setEditQ] = useState<Question | null>(null);
+  const [editQTagQuery, setEditQTagQuery] = useState('');
   const blockState = useSyncExternalStore(blocks.subscribe, blocks.getState);
   const noticeTimer = useRef<number | null>(null);
 
@@ -174,6 +176,18 @@ export function QuestionPage() {
     onError: () => showNotice(t('errorTitle')),
   });
 
+  const editQuestionMutation = useMutation({
+    mutationFn: (next: Question) => editQuestion(next.id, next.title, next.body, next.topics, next.link),
+    onSuccess: () => { setEditQ(null); showNotice(t('saved')); invalidate(); },
+    onError: () => showNotice(t('errorTitle')),
+  });
+
+  const editQTags = useQuery({
+    queryKey: ['edit-q-tags', editQTagQuery],
+    queryFn: () => suggestedTags(editQTagQuery),
+    enabled: !!editQ && editQTagQuery.trim().length >= 2,
+  });
+
   if (q.isPending) return <Page title={t('loading')} back><LoadingState /></Page>;
   if (q.isError || !q.data) return <Page title={t('errorTitle')} back><ErrorState error={q.error} onRetry={() => void q.refetch()} /></Page>;
 
@@ -254,6 +268,7 @@ export function QuestionPage() {
               📌 {item.userPinned ? t('unpin') : t('pin')}
             </button>
             <button type="button" className="chip" onClick={() => void setFollowing(item.id, true)}>🔔 {t('follow')}</button>
+            {item.canEdit && <button type="button" className="chip" onClick={() => { setEditQ({ ...item }); setEditQTagQuery(''); }}>✎ {t('edit')}</button>}
             {item.canDelete && <button type="button" className="chip" onClick={() => { if (window.confirm(t('confirmDelete'))) deleteMutation.mutate({ objType: 'ask', id: item.id }); }}>{t('delete')}</button>}
             {item.isOwner && <button type="button" className="chip" onClick={() => { if (window.confirm(t('confirmDetach'))) detachMutation.mutate({ objType: 'ask', id: item.id }); }}>{t('detach')}</button>}
           </div>
@@ -379,9 +394,29 @@ export function QuestionPage() {
       )}
 
       {imageOpen && item.cover && (
-        <Dialog title={item.title || item.title || 'Question'} onClose={() => setImageOpen(false)}>
+        <Dialog title={item.title || 'Question'} onClose={() => setImageOpen(false)}>
           <button type="button" className="icon-button lightbox-close" aria-label={t('cancel')} onClick={() => setImageOpen(false)}>×</button>
           <img className="dialog-image" src={(item.cover.kind === 'stips' ? `https://cdn.stips.co.il/photos/z/${item.cover.photoId}.jpg` : item.cover.medium.replace(/([?&])w=\d+/, '$1w=1080'))} alt="" />
+        </Dialog>
+      )}
+
+      {editQ && (
+        <Dialog title={t('editQuestion')} onClose={() => setEditQ(null)}>
+          <div className="form">
+            <h3>{t('editQuestion')}</h3>
+            <div className="field"><label>{t('askTitle')}</label><input value={editQ.title} onChange={(e) => setEditQ({ ...editQ, title: e.target.value })} /></div>
+            <div className="field"><label>{t('askBody')}</label><textarea value={editQ.body} onChange={(e) => setEditQ({ ...editQ, body: e.target.value })} /></div>
+            <div className="field"><label>{t('askLink')}</label><input value={editQ.link ?? ''} onChange={(e) => setEditQ({ ...editQ, link: e.target.value || null })} /></div>
+            <div className="field"><label>{t('tags')}</label>
+              <div className="chips">{editQ.topics.map((tag) => <button key={tag} type="button" className="chip" onClick={() => setEditQ({ ...editQ, topics: editQ.topics.filter((x) => x !== tag) })}>#{tag} ×</button>)}</div>
+              <input value={editQTagQuery} onChange={(e) => setEditQTagQuery(e.target.value)} placeholder={t('addTag')} />
+              {editQTags.data && editQTags.data.length > 0 && <div className="chips">{editQTags.data.map((tag) => <button key={tag} type="button" className="chip" onClick={() => { if (!editQ.topics.includes(tag)) setEditQ({ ...editQ, topics: [...editQ.topics, tag] }); setEditQTagQuery(''); }}>#{tag}</button>)}</div>}
+            </div>
+            <div className="answer-actions">
+              <button className="primary-button" type="button" disabled={editQuestionMutation.isPending || !editQ.title.trim() || editQ.topics.length === 0} onClick={() => editQuestionMutation.mutate(editQ)}>{t('save')}</button>
+              <button className="secondary-button" type="button" onClick={() => setEditQ(null)}>{t('cancel')}</button>
+            </div>
+          </div>
         </Dialog>
       )}
     </Page>
