@@ -131,7 +131,7 @@ export function ProfilePage() {
   const client = useQueryClient();
   const state = useSyncExternalStore(session.subscribe, session.getState);
 
-  const pull = usePullToRefresh(async () => { if (state.userId) await Promise.all([client.invalidateQueries({ queryKey: ['user', state.userId] }), client.invalidateQueries({ queryKey: ['profile', state.userId] })]); });
+  const pull = usePullToRefresh(async () => { if (state.userId) await Promise.all([client.invalidateQueries({ queryKey: ['profile', state.userId] }), client.invalidateQueries({ queryKey: ['profile-page', state.userId] }), client.invalidateQueries({ queryKey: ['thanks', state.userId] })]); });
   return (
     <Page title={t('profile')} pull={state.signedIn ? pull : undefined} actions={
       <button type="button" className="icon-button" aria-label={t('settings')} onClick={() => navigate('/settings')}>⚙</button>
