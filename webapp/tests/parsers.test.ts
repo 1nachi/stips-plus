@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answers, conversations, envelope, notifications, questionItem, questions, unreadCounts, userSearch } from '../src/domain/parsers';
+import { answers, conversations, envelope, notifications, questionItem, questions, thanksMessages, unreadCounts, userSearch } from '../src/domain/parsers';
 
 const fixture = (name: string) => JSON.parse(readFileSync(resolve(__dirname, '../../app/src/test/resources/fixtures', name), 'utf8'));
 
@@ -78,5 +78,19 @@ describe('misc parsers', () => {
       linkPageName: 'ask', linkItemId: 99, linkItemExtraId: 42,
     }]);
     expect(list[0].target).toEqual({ kind: 'question', id: 99, answerId: 42 });
+  });
+
+  it('parses thanks wall messages and delete permission', () => {
+    const list = thanksMessages([{
+      objType: 'thanksmsg',
+      data: { id: 5, msg: 'תודה!', time: '2026/11/02 16:00:00' },
+      extra: { item_profile: { nickname: 'A', userid: 7, uphoto: 's', active: true } },
+      meta: { permissions: { deleteWithoutMsg: true } },
+    }]);
+    expect(list).toHaveLength(1);
+    expect(list[0].id).toBe(5);
+    expect(list[0].text).toBe('תודה!');
+    expect(list[0].author.userId).toBe(7);
+    expect(list[0].canDelete).toBe(true);
   });
 });
