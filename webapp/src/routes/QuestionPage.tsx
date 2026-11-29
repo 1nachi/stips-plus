@@ -1,0 +1,346 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { answerRevisions, answers, editAnswer, hideItem, postAnswer, question, reportItem, sendFlower, setFollowing, setPinned, vote } from '../api/repository';
+import { session } from '../api/session';
+import { useSettings } from '../state/settings';
+import { blocks } from '../state/blocks';
+import { checkAnswer } from '../domain/answerRules';
+import { exportThreadMarkdown } from '../domain/export';
+import { AnswerCard, AuthorLine, Chips, CoverImage, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
+import type { Answer, AnswerRevision, Question } from '../domain/models';
+
+export function QuestionPage() {
+  const { id } = useParams();
+  const questionId = Number(id);
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const { t } = useSettings();
+  const state = useSyncExternalStore(session.subscribe, session.getState);
+  const [sort, setSort] = useState('site');
+  const [text, setText] = useState('');
+  const [link, setLink] = useState('');
+  const [anonymous, setAnonymous] = useState(false);
+  const [editing, setEditing] = useState<Answer | null>(null);
+  const [focus, setFocus] = useState<number | null>(null);
+  const [reportFor, setReportFor] = useState<{ objType: 'ask' | 'ans'; id: number } | null>(null);
+  const [reportText, setReportText] = useState('');
+  const [historyFor, setHistoryFor] = useState<Answer | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [composerError, setComposerError] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const blockState = useSyncExternalStore(blocks.subscribe, blocks.getState);
+  const noticeTimer = useRef<number | null>(null);
+
+  function showNotice(value: string) {
+    setNotice(value);
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 2500);
+  }
+  useEffect(() => () => { if (noticeTimer.current) window.clearTimeout(noticeTimer.current); }, []);
+
+  function jumpTo(depth: number, index: number) {
+    const target = list[index - depth];
+    if (!target) return;
+    setFocus(target.id);
+    document.getElementById(`answer-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  const history = useQuery({
+    queryKey: ['answer-history', historyFor?.id],
+    queryFn: () => answerRevisions(historyFor!.id),
+    enabled: historyFor !== null,
+  });
+
+  const q = useQuery({ queryKey: ['question', questionId], queryFn: () => question(questionId), enabled: Number.isFinite(questionId) });
+  const a = useQuery({ queryKey: ['answers', questionId], queryFn: () => answers(questionId), enabled: Number.isFinite(questionId) });
+
+  const invalidate = () => {
+    void client.invalidateQueries({ queryKey: ['answers', questionId] });
+    void client.invalidateQueries({ queryKey: ['question', questionId] });
+  };
+
+  function validLink(value: string): boolean {
+    if (!value.trim()) return true;
+    try { const u = new URL(value.trim()); return u.protocol === 'http:' || u.protocol === 'https:'; } catch { return false; }
+  }
+
+  const post = useMutation({
+    mutationFn: (draft: { text: string; link: string; anonymous: boolean }) =>
+      postAnswer(questionId, draft.text, draft.anonymous, draft.link.trim() || undefined),
+    onMutate: async (draft) => {
+      setComposerError(null);
+      await client.cancelQueries({ queryKey: ['answers', questionId] });
+      const previous = client.getQueryData<Answer[]>(['answers', questionId]);
+      const temp: Answer = {
+        id: -Date.now(), questionId, text: draft.text, postedAt: Date.now(), score: 0, userVote: 0, flowered: false,
+        author: { nickname: draft.anonymous ? t('anonymous') : (state.nickname || ''), userId: draft.anonymous ? null : state.userId, photoStamp: null, anonymous: draft.anonymous, online: true, branding: null, highlightName: false, platform: false },
+        links: draft.link.trim() ? [{ url: draft.link.trim(), title: null }] : [],
+        canEdit: false, isOwner: true, canDelete: false, canReport: false, byAsker: false, edited: false, parentTitle: null,
+      };
+      client.setQueryData<Answer[]>(['answers', questionId], (old = []) => [...old, temp]);
+      return { previous };
+    },
+    onError: (_err, _draft, ctx) => { if (ctx?.previous) client.setQueryData(['answers', questionId], ctx.previous); },
+    onSuccess: () => { setText(''); setLink(''); setAnonymous(false); },
+    onSettled: invalidate,
+  });
+
+  const edit = useMutation({
+    mutationFn: ({ id: answerId, text: next }: { id: number; text: string }) => editAnswer(answerId, next),
+    onMutate: async ({ id: answerId, text: next }) => {
+      await client.cancelQueries({ queryKey: ['answers', questionId] });
+      const previous = client.getQueryData<Answer[]>(['answers', questionId]);
+      client.setQueryData<Answer[]>(['answers', questionId], (old = []) => old.map((a) => a.id === answerId ? { ...a, text: next, edited: true } : a));
+      return { previous };
+    },
+    onError: (_err, _vars, ctx) => { if (ctx?.previous) client.setQueryData(['answers', questionId], ctx.previous); },
+    onSuccess: () => setEditing(null),
+    onSettled: invalidate,
+  });
+
+  const voteMutation = useMutation({
+    mutationFn: ({ answerId, value }: { answerId: number; value: number }) => vote(answerId, value),
+    onMutate: async ({ answerId, value }) => {
+      await client.cancelQueries({ queryKey: ['answers', questionId] });
+      const previous = client.getQueryData<Answer[]>(['answers', questionId]);
+      client.setQueryData<Answer[]>(['answers', questionId], (old = []) => old.map((a) => {
+        if (a.id !== answerId) return a;
+        const nextVote = a.userVote === value ? 0 : value;
+        return { ...a, userVote: nextVote, score: a.score + (nextVote - a.userVote) };
+      }));
+      return { previous };
+    },
+    onError: (_err, _vars, ctx) => { if (ctx?.previous) client.setQueryData(['answers', questionId], ctx.previous); },
+    onSettled: invalidate,
+  });
+
+  const flowerMutation = useMutation({
+    mutationFn: (answerId: number) => sendFlower(answerId),
+    onMutate: async (answerId) => {
+      const previous = client.getQueryData<Answer[]>(['answers', questionId]);
+      client.setQueryData<Answer[]>(['answers', questionId], (old = []) => old.map((a) => a.id === answerId ? { ...a, flowered: true } : a));
+      return { previous };
+    },
+    onError: (_err, _vars, ctx) => { if (ctx?.previous) client.setQueryData(['answers', questionId], ctx.previous); },
+    onSettled: invalidate,
+  });
+
+  const pinMutation = useMutation({
+    mutationFn: ({ id, pinned }: { id: number; pinned: boolean }) => setPinned(id, pinned),
+    onMutate: async ({ pinned }) => {
+      await client.cancelQueries({ queryKey: ['question', questionId] });
+      const previous = client.getQueryData<Question>(['question', questionId]);
+      client.setQueryData<Question>(['question', questionId], (old) => old ? { ...old, userPinned: pinned } : old);
+      return { previous };
+    },
+    onError: (_err, _vars, ctx) => { if (ctx?.previous) client.setQueryData(['question', questionId], ctx.previous); },
+    onSettled: invalidate,
+  });
+
+  const report = useMutation({
+    mutationFn: ({ objType, id, reason }: { objType: 'ask' | 'ans'; id: number; reason: string }) => reportItem(objType, id, reason),
+    onSuccess: () => { setReportFor(null); setReportText(''); showNotice(t('reportSent')); },
+  });
+
+  if (q.isPending) return <Page title={t('loading')} back><LoadingState /></Page>;
+  if (q.isError || !q.data) return <Page title={t('errorTitle')} back><ErrorState onRetry={() => void q.refetch()} /></Page>;
+
+  const item = q.data;
+  const list = useMemo(() => {
+    const base = (a.data ?? []).filter((ans) => !blocks.isBlocked('ans', ans.id, ans.author.userId));
+    if (sort === 'new') return [...base].sort((x, y) => (y.postedAt ?? 0) - (x.postedAt ?? 0));
+    if (sort === 'votes') return [...base].sort((x, y) => y.score - x.score);
+    return base;
+  }, [a.data, sort, blockState]);
+
+  async function shareQuestion() {
+    const url = `https://stips.co.il/ask/${item.id}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: item.title, url }); return; } catch { /* user cancelled or unsupported */ }
+    }
+    await navigator.clipboard?.writeText(url);
+    showNotice(t('copied'));
+  }
+
+  async function copyQuestionLink() {
+    await navigator.clipboard?.writeText(`https://stips.co.il/ask/${item.id}`);
+    showNotice(t('copied'));
+  }
+
+  async function copyExport() {
+    await navigator.clipboard?.writeText(exportThreadMarkdown(item, list));
+    showNotice(t('copied'));
+  }
+
+  function submitComposer() {
+    const trimmed = text.trim();
+    const problem = checkAnswer(trimmed);
+    if (problem) {
+      setComposerError(problem === 'empty' ? t('answerEmpty') : problem === 'tooLong' ? t('answerTooLong') : t('answerRepeated'));
+      return;
+    }
+    if (!validLink(link)) { setComposerError(t('invalidLink')); return; }
+    post.mutate({ text: trimmed, link: link.trim(), anonymous });
+  }
+
+  return (
+    <Page title={item.title || t('answers')} back actions={
+      <div className="chips">
+        <button type="button" className="icon-button" aria-label={t('share')} onClick={() => void shareQuestion()}>⇪</button>
+        <button type="button" className="chip" onClick={() => void copyQuestionLink()}>{t('copyLink')}</button>
+        <button type="button" className="chip" onClick={() => setExportOpen(true)}>{t('export')}</button>
+        {state.signedIn && item.canReport && <button type="button" className="chip" onClick={() => { setReportFor({ objType: 'ask', id: item.id }); setReportText(''); }}>{t('report')}</button>}
+      </div>
+    }>
+      {notice && <div className="notice" role="status">{notice}</div>}
+      <CoverImage question={item} large />
+      <article className="card">
+        <h2 className="hero-title">{item.title}</h2>
+        {item.body && <p>{item.body}</p>}
+        <div className="meta">
+          <AuthorLine author={item.author} time={item.postedAt} />
+          {item.link && <a href={item.link} target="_blank" rel="noreferrer noopener">🔗 {t('link')}</a>}
+        </div>
+        <div className="meta">
+          {item.topics.filter((topic) => topic.trim()).map((topic) => (
+            <Link key={topic} className="tag" to={`/topic/${encodeURIComponent(topic)}`}>#{topic}</Link>
+          ))}
+        </div>
+        {state.signedIn && (
+          <div className="answer-actions">
+            <button type="button" className="chip" aria-pressed={item.userPinned}
+              onClick={() => pinMutation.mutate({ id: item.id, pinned: !item.userPinned })}>
+              📌 {item.userPinned ? t('unpin') : t('pin')}
+            </button>
+            <button type="button" className="chip" onClick={() => void setFollowing(item.id, true)}>🔔 {t('follow')}</button>
+          </div>
+        )}
+      </article>
+
+      <h2 className="section-title">{t('answers')} · {item.answerCount}</h2>
+      <Chips value={sort} onChange={setSort} options={[
+        { value: 'site', label: 'Stips' }, { value: 'new', label: t('new') }, { value: 'votes', label: t('flowers') },
+      ]} />
+
+      {a.isPending && <LoadingState />}
+      {a.isError && <ErrorState onRetry={() => void a.refetch()} />}
+      {!a.isPending && !a.isError && list.length === 0 && (
+        <EmptyState title={t('noAnswers')} hint={t('noAnswersHint')} />
+      )}
+      {list.map((answer, index) => editing?.id === answer.id ? (
+        <form key={answer.id} className="card form" onSubmit={(event) => {
+          event.preventDefault();
+          const next = editing.text.trim();
+          const problem = checkAnswer(next);
+          if (problem) { showNotice(problem === 'tooLong' ? t('answerTooLong') : problem === 'repeatedLetters' ? t('answerRepeated') : t('answerEmpty')); return; }
+          edit.mutate({ id: editing.id, text: next });
+        }}>
+          <textarea aria-label={t('answer')} value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} />
+          <div className="answer-actions">
+            <button className="primary-button" type="submit" disabled={edit.isPending}>{t('save')}</button>
+            <button className="secondary-button" type="button" onClick={() => setEditing(null)}>{t('cancel')}</button>
+          </div>
+        </form>
+      ) : (
+        <AnswerCard
+          key={answer.id}
+          answer={answer}
+          highlight={focus === answer.id}
+          onVote={state.signedIn ? (value) => voteMutation.mutate({ answerId: answer.id, value }) : undefined}
+          onFlower={state.signedIn && item.isOwner ? () => flowerMutation.mutate(answer.id) : undefined}
+          onReply={state.signedIn ? () => {
+            setText((current) => `${current}${current ? '\n' : ''}^ `);
+            (document.getElementById('answer-composer') as HTMLTextAreaElement | null)?.focus();
+          } : undefined}
+          onJump={(depth) => jumpTo(depth, index)}
+          onEdit={answer.canEdit ? () => setEditing({ ...answer, text: answer.text }) : undefined}
+          onCopy={() => { void navigator.clipboard?.writeText(answer.text); showNotice(t('copied')); }}
+          onHistory={answer.edited ? () => setHistoryFor(answer) : undefined}
+          onReport={state.signedIn && answer.canReport ? () => { setReportFor({ objType: 'ans', id: answer.id }); setReportText(''); } : undefined}
+          onHide={state.signedIn && !answer.isOwner ? () => {
+            blocks.block('ans', answer.id);
+            void hideItem('ans', answer.id).catch(() => {});
+            showNotice(t('hideDone'));
+            invalidate();
+          } : undefined}
+          onHideUser={state.signedIn && !answer.isOwner && answer.author.userId ? () => {
+            blocks.block('ans', answer.id, answer.author.userId);
+            void hideItem('ans', answer.id, answer.author.userId).catch(() => {});
+            showNotice(t('hideDone'));
+            invalidate();
+          } : undefined}
+        />
+      ))}
+
+      {state.signedIn ? (
+        <form className="form" onSubmit={(event) => { event.preventDefault(); submitComposer(); }}>
+          <textarea id="answer-composer" aria-label={t('typeAnswer')} placeholder={t('typeAnswer')} value={text}
+            onChange={(e) => { setText(e.target.value); if (composerError) setComposerError(null); }} />
+          <div className="field">
+            <label htmlFor="answer-link">{t('link')} ({t('optional')})</label>
+            <input id="answer-link" type="url" value={link} onChange={(e) => { setLink(e.target.value); if (composerError) setComposerError(null); }} />
+          </div>
+          <label className="chip"><input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} /> {t('anonymous')}</label>
+          {composerError && <div className="notice" role="alert">{composerError}</div>}
+          <button className="primary-button" type="submit" disabled={post.isPending || !text.trim()}>
+            {post.isPending ? t('posting') : t('answer')}
+          </button>
+          {post.isError && <ErrorState />}
+        </form>
+      ) : (
+        <button type="button" className="primary-button" onClick={() => navigate('/signin')}>{t('signIn')}</button>
+      )}
+
+      {reportFor && (
+        <div className="card form" role="dialog" aria-label={t('report')}>
+          <h3>{t('report')}</h3>
+          <textarea aria-label={t('reportHint')} placeholder={t('reportHint')} value={reportText} onChange={(e) => setReportText(e.target.value)} />
+          <div className="answer-actions">
+            <button className="primary-button" type="button" disabled={reportText.trim().length < 5 || report.isPending}
+              onClick={() => report.mutate({ objType: reportFor.objType, id: reportFor.id, reason: reportText.trim() })}>{t('send')}</button>
+            <button className="secondary-button" type="button" onClick={() => setReportFor(null)}>{t('cancel')}</button>
+          </div>
+        </div>
+      )}
+
+      {historyFor && (
+        <div className="card" role="dialog" aria-label={t('history')}>
+          <h3>{t('history')}</h3>
+          {history.isPending && <LoadingState />}
+          {history.isError && <ErrorState onRetry={() => void history.refetch()} />}
+          {!history.isPending && !history.isError && (history.data?.length ?? 0) === 0 && <p>{t('historyEmpty')}</p>}
+          {history.data?.map((rev, i) => <RevisionCard key={i} revision={rev} />)}
+          <div className="answer-actions"><button className="secondary-button" type="button" onClick={() => setHistoryFor(null)}>{t('cancel')}</button></div>
+        </div>
+      )}
+
+      {exportOpen && (
+        <div className="card form" role="dialog" aria-label={t('exportThread')}>
+          <h3>{t('exportThread')}</h3>
+          <p>{t('exportHint')}</p>
+          <textarea aria-label={t('exportThread')} readOnly value={exportThreadMarkdown(item, list)} rows={10} />
+          <div className="answer-actions">
+            <button className="primary-button" type="button" onClick={() => void copyExport()}>{t('copy')}</button>
+            <button className="secondary-button" type="button" onClick={() => setExportOpen(false)}>{t('cancel')}</button>
+          </div>
+        </div>
+      )}
+    </Page>
+  );
+}
+
+function RevisionCard({ revision }: { revision: AnswerRevision }) {
+  const { t } = useSettings();
+  const editorLabel = revision.editor === 'owner' ? t('editedByOwner')
+    : revision.editor === 'moderator' ? t('editedByModerator')
+    : revision.editor === 'platformAdmin' ? t('editedByPlatform')
+    : revision.editor;
+  return (
+    <div className="card" style={{ marginBlock: '8px 0' }}>
+      <div className="meta">{editorLabel && <span className="pill">{editorLabel}</span>} {revision.timeText && <span>{revision.timeText}</span>}</div>
+      {revision.text && <p>{revision.text}</p>}
+      {revision.links?.map((link) => <a key={link.url} href={link.url} target="_blank" rel="noreferrer noopener">🔗 {link.title || link.url}</a>)}
+    </div>
+  );
+}

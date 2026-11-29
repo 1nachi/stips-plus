@@ -1,0 +1,138 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { askQuestion, galleryPhotos, suggestedTags } from '../api/repository';
+import { session } from '../api/session';
+import { useSyncExternalStore } from 'react';
+import { useSettings } from '../state/settings';
+import { Chips, ErrorState, LoadingState, Page } from '../components/ui';
+import { stripEmojis } from '../domain/text';
+
+export function AskPage() {
+  const { t } = useSettings();
+  const navigate = useNavigate();
+  const state = useSyncExternalStore(session.subscribe, session.getState);
+  const [step, setStep] = useState(0);
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [link, setLink] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState('');
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [cover, setCover] = useState<string | null>(null);
+  const [anonymous, setAnonymous] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    if (!title.trim()) { setSuggestions([]); return; }
+    let live = true;
+    void suggestedTags(title).then((result) => { if (live) setSuggestions(result.filter((tag) => !tags.includes(tag)).slice(0, 6)); });
+    return () => { live = false; };
+  }, [title, tags]);
+
+  useEffect(() => {
+    if (step !== 2) return;
+    let live = true;
+    void galleryPhotos(tags).then((result) => { if (live) setPhotos(result.slice(0, 8)); });
+    return () => { live = false; };
+  }, [step, tags]);
+
+  if (!state.signedIn) {
+    return <Page title={t('ask')} back><ErrorState /><button className="primary-button" onClick={() => navigate('/signin')}>{t('signIn')}</button></Page>;
+  }
+
+  const addTag = (tag: string) => {
+    const clean = stripEmojis(tag).trim();
+    if (clean && !tags.includes(clean) && tags.length < 15) setTags([...tags, clean]);
+    setTagInput('');
+  };
+
+  const submit = async () => {
+    setBusy(true);
+    setError(false);
+    try {
+      const id = await askQuestion({
+        title: stripEmojis(title.trim()), body: stripEmojis(body.trim()), tags,
+        link: link.trim() || null, photoId: cover, anonymous,
+        nickname: state.nickname ?? '',
+      });
+      navigate(`/question/${id}`, { replace: true });
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Page title={t('ask')} back>
+      <Chips value={String(step)} onChange={(value) => setStep(Number(value))} options={[
+        { value: '0', label: `1 · ${t('title')}` },
+        { value: '1', label: `2 · ${t('tags')}` },
+        { value: '2', label: `3 · ${t('cover')}` },
+      ]} />
+
+      {step === 0 && (
+        <form className="form" onSubmit={(e) => { e.preventDefault(); if (title.trim()) setStep(1); }}>
+          <div className="field">
+            <label htmlFor="ask-title">{t('title')}</label>
+            <input id="ask-title" value={title} onChange={(e) => setTitle(e.target.value)} required />
+          </div>
+          <div className="field">
+            <label htmlFor="ask-body">{t('details')}</label>
+            <textarea id="ask-body" value={body} onChange={(e) => setBody(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="ask-link">{t('link')} ({t('optional')})</label>
+            <input id="ask-link" type="url" value={link} onChange={(e) => setLink(e.target.value)} />
+          </div>
+          <label className="chip"><input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} /> {t('anonymous')}</label>
+          <button type="submit" className="primary-button" disabled={!title.trim()}>{t('next')}</button>
+        </form>
+      )}
+
+      {step === 1 && (
+        <div className="form">
+          <div className="field">
+            <label htmlFor="tag-input">{t('tags')}</label>
+            <input id="tag-input" value={tagInput} onChange={(e) => setTagInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(tagInput); } }} />
+          </div>
+          <button type="button" className="secondary-button" onClick={() => addTag(tagInput)}>{t('addTag')}</button>
+          {suggestions.length > 0 && (
+            <div className="chips">
+              {suggestions.map((tag) => <button key={tag} type="button" className="chip" onClick={() => addTag(tag)}>+ #{tag}</button>)}
+            </div>
+          )}
+          <div className="chips">{tags.map((tag) => (
+            <button key={tag} type="button" className="chip" aria-pressed="true" onClick={() => setTags(tags.filter((t) => t !== tag))}>#{tag} ✕</button>
+          ))}</div>
+          <div className="answer-actions">
+            <button type="button" className="secondary-button" onClick={() => setStep(0)}>{t('back')}</button>
+            <button type="button" className="primary-button" onClick={() => setStep(2)}>{t('next')}</button>
+          </div>
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className="form">
+          <div className="chips">
+            <button type="button" className="chip" aria-pressed={cover === null} onClick={() => setCover(null)}>{t('noCover')}</button>
+            {photos.map((id) => (
+              <button key={id} type="button" className="chip" aria-pressed={cover === id} onClick={() => setCover(id)}>
+                <img src={`https://cdn.stips.co.il/photos/s/${id}.jpg`} alt="" width={32} height={32} />
+              </button>
+            ))}
+          </div>
+          {busy && <LoadingState />}
+          {error && <ErrorState />}
+          <div className="answer-actions">
+            <button type="button" className="secondary-button" onClick={() => setStep(1)}>{t('back')}</button>
+            <button type="button" className="primary-button" disabled={busy} onClick={() => void submit()}>{busy ? t('posting') : t('post')}</button>
+          </div>
+        </div>
+      )}
+    </Page>
+  );
+}

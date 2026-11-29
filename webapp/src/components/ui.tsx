@@ -1,0 +1,198 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useSettings } from '../state/settings';
+import { avatarUrl, coverUrl, type Answer, type Author, type Question } from '../domain/models';
+import { replyDepth } from '../domain/text';
+import { formatAgo } from '../domain/time';
+
+export function IconButton({ label, children, onClick }: { label: string; children: ReactNode; onClick?: () => void }) {
+  return (
+    <button type="button" className="icon-button" aria-label={label} title={label} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+export function Page({ title, children, back = false, actions }: {
+  title: string; children: ReactNode; back?: boolean; actions?: ReactNode;
+}) {
+  const navigate = useNavigate();
+  return (
+    <>
+      <header className="top-bar">
+        {back && <IconButton label="Back" onClick={() => navigate(-1)}>←</IconButton>}
+        <h1>{title}</h1>
+        {actions}
+      </header>
+      <main className="screen">{children}</main>
+    </>
+  );
+}
+
+export function Avatar({ author, large = false }: { author: Author; large?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const url = avatarUrl(author, large);
+  if (!url || failed) {
+    return <span className="avatar" aria-hidden="true">{author.nickname.slice(0, 1) || '·'}</span>;
+  }
+  return <img className="avatar" src={url} alt="" loading="lazy" onError={() => setFailed(true)} />;
+}
+
+export function AuthorLine({ author, time, suffix }: { author: Author; time?: number | null; suffix?: ReactNode }) {
+  const { settings, t } = useSettings();
+  const name = author.anonymous ? t('anonymous') : author.nickname || t('anonymous');
+  const content = (
+    <>
+      <Avatar author={author} />
+      <span>{name}</span>
+      {author.platform && <span className="pill" title="Stips">✓</span>}
+      {time !== undefined && <span>· {formatAgo(time ?? null, Date.now(), settings.lang, settings.countSeconds)}</span>}
+      {suffix}
+    </>
+  );
+  return author.userId !== null
+    ? <Link className="author" to={`/user/${author.userId}`} onClick={(e) => e.stopPropagation()}>{content}</Link>
+    : <span className="author">{content}</span>;
+}
+
+export function CoverImage({ question, large = false }: { question: Question; large?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  if (!question.cover || failed) return null;
+  return (
+    <img
+      className={large ? 'hero-cover' : 'cover'}
+      src={coverUrl(question.cover, large ? 'large' : 'thumbnail')}
+      alt=""
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+export function QuestionCard({ question }: { question: Question }) {
+  const { settings, t } = useSettings();
+  return (
+    <Link className="card question-card interactive" to={`/question/${question.id}`}>
+      <CoverImage question={question} />
+      <h2>{question.title || t('noQuestions')}</h2>
+      {question.body && <p>{question.body.slice(0, 220)}</p>}
+      <div className="meta">
+        <AuthorLine author={question.author} time={question.postedAt} />
+        <span>💬 {question.answerCount}</span>
+        {question.pinCount > 0 && <span>📌 {question.pinCount}</span>}
+        {question.userPinned && <span className="pill">📌</span>}
+      </div>
+      <div className="meta">
+        {question.topics.filter((topic) => topic.trim()).map((topic) => (
+          <Link key={topic} className="tag" to={`/topic/${encodeURIComponent(topic)}`} onClick={(e) => e.stopPropagation()}>
+            #{topic}
+          </Link>
+        ))}
+        <span>{formatAgo(question.postedAt, Date.now(), settings.lang, settings.countSeconds)}</span>
+      </div>
+    </Link>
+  );
+}
+
+export function AnswerCard({ answer, highlight, onVote, onFlower, onEdit, onReply, onJump, onReport, onHide, onHideUser, onHistory, onCopy }: {
+  answer: Answer;
+  highlight?: boolean;
+  onVote?: (value: number) => void;
+  onFlower?: () => void;
+  onEdit?: () => void;
+  onReply?: () => void;
+  onJump?: (depth: number) => void;
+  onReport?: () => void;
+  onHide?: () => void;
+  onHideUser?: () => void;
+  onHistory?: () => void;
+  onCopy?: () => void;
+}) {
+  const { t } = useSettings();
+  const depth = replyDepth(answer.text);
+  const [menu, setMenu] = useState(false);
+  return (
+    <article id={`answer-${answer.id}`} className={`card answer${highlight ? ' reply-target' : ''}`}>
+      <div className="meta">
+        <AuthorLine author={answer.author} time={answer.postedAt} />
+        {answer.byAsker && <span className="pill">{t('asker')}</span>}
+        {answer.isOwner && <span className="pill">{t('you')}</span>}
+        {answer.edited && <span>{t('edited')}</span>}
+        {(onReport || onHide || onHideUser || onHistory || onCopy) && (
+          <button type="button" className="icon-button" aria-label="Menu" style={{ marginInlineStart: 'auto' }} onClick={() => setMenu((v) => !v)}>⋮</button>
+        )}
+      </div>
+      {menu && (
+        <div className="chips" style={{ marginBlockEnd: 8 }}>
+          {onCopy && <button type="button" className="chip" onClick={() => { onCopy(); setMenu(false); }}>{t('copy')}</button>}
+          {answer.edited && onHistory && <button type="button" className="chip" onClick={() => { onHistory(); setMenu(false); }}>{t('history')}</button>}
+          {onReport && <button type="button" className="chip" onClick={() => { onReport(); setMenu(false); }}>{t('report')}</button>}
+          {onHide && <button type="button" className="chip" onClick={() => { onHide(); setMenu(false); }}>{t('hide')}</button>}
+          {onHideUser && <button type="button" className="chip" onClick={() => { onHideUser(); setMenu(false); }}>{t('hideUser')}</button>}
+        </div>
+      )}
+      {depth !== null && onJump && (
+        <button type="button" className="ref-line chip" onClick={() => onJump(depth)}>
+          ↥ {t('replyTo')} {depth}
+        </button>
+      )}
+      <p>{answer.text}</p>
+      {answer.links.map((link) => (
+        <a key={link.url} href={link.url} target="_blank" rel="noreferrer noopener">🔗 {link.title || link.url}</a>
+      ))}
+      <div className="answer-actions">
+        <span className={`score ${answer.score < 0 ? 'negative' : ''}`}>{answer.score > 0 ? `+${answer.score}` : answer.score}</span>
+        {onVote && <>
+          <button type="button" className="chip" aria-label={t('upvote')} aria-pressed={answer.userVote === 1} onClick={() => onVote(answer.userVote === 1 ? 0 : 1)}>▲</button>
+          <button type="button" className="chip" aria-label={t('downvote')} aria-pressed={answer.userVote === -1} onClick={() => onVote(answer.userVote === -1 ? 0 : -1)}>▼</button>
+        </>}
+        {onFlower && !answer.flowered && <button type="button" className="chip" onClick={onFlower}>🌷 {t('flower')}</button>}
+        {onReply && <button type="button" className="chip" onClick={onReply}>↩ {t('reply')}</button>}
+        {onEdit && <button type="button" className="chip" onClick={onEdit}>✎ {t('edit')}</button>}
+      </div>
+    </article>
+  );
+}
+
+export function LoadingState() {
+  const { t } = useSettings();
+  return <div className="loading" role="status">{t('loading')}</div>;
+}
+
+export function EmptyState({ title, hint }: { title: string; hint?: string }) {
+  return <div className="state"><span className="glyph" aria-hidden="true">✧</span><strong>{title}</strong>{hint && <span>{hint}</span>}</div>;
+}
+
+export function ErrorState({ onRetry }: { onRetry?: () => void }) {
+  const { t } = useSettings();
+  return (
+    <div className="state" role="alert">
+      <span className="glyph" aria-hidden="true">!</span>
+      <strong>{t('errorTitle')}</strong>
+      <span>{t('errorHint')}</span>
+      {onRetry && <button type="button" className="secondary-button" onClick={onRetry}>{t('retry')}</button>}
+    </div>
+  );
+}
+
+export function Chips({ options, value, onChange }: {
+  options: { value: string; label: string }[]; value: string; onChange: (value: string) => void;
+}) {
+  return (
+    <div className="chips" role="group">
+      {options.map((option) => (
+        <button key={option.value} type="button" className="chip" aria-pressed={value === option.value}
+          onClick={() => onChange(option.value)}>{option.label}</button>
+      ))}
+    </div>
+  );
+}
+
+export function useNow(intervalMs = 30_000): number {
+  const [value, setValue] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setValue(Date.now()), intervalMs);
+    return () => clearInterval(timer);
+  }, [intervalMs]);
+  return value;
+}
