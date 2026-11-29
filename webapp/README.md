@@ -6,7 +6,7 @@ A browser client for [Stips](https://stips.co.il), ported from the Stips+ Androi
 
 This is a core MVP web rewrite: sign-in, home feed, question threads, answering, asking, profiles, chats, notifications, and basic settings. It keeps the same JSON protocol and request shape the Android app uses, but it runs in a browser.
 
-Current Stage 2 polish includes question edit, answer deep links (`#answer-{id}`), notification grouping (new/earlier), custom feeds with tag include/exclude/order/window filters, pull-to-refresh on key screens, chat copy/retry and near-bottom auto-scroll, and profile thanks wall read/write/delete where supported by Stips endpoints.
+Stage 2 core parity polish includes: question edit with validation, answer deep links (`#answer-{id}`) and focus handling, notification grouping (new/earlier) with answer anchors, custom feeds (tag include/exclude, new/hot/mixed, week/month hot window, unanswered-only, reorder/edit/delete), pull-to-refresh on key screens, chat copy/retry/near-bottom auto-scroll, profile activity chart and thanks wall read/write/delete where endpoint support is confirmed, safer rich-text link rendering, and pagination guards against duplicate/empty pages.
 
 ## Running locally
 

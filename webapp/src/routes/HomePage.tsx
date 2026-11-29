@@ -28,7 +28,7 @@ export function HomePage() {
     initialPageParam: 1,
     getNextPageParam: (lastPage, allPages, pageParam) => {
       if (lastPage.length === 0) return undefined;
-      const seen = new Set(allPages.flat().map((q) => q.id));
+      const seen = new Set(allPages.slice(0, -1).flat().map((q) => q.id));
       const newCount = lastPage.filter((q) => !seen.has(q.id)).length;
       return newCount > 0 && lastPage.length >= 20 ? pageParam + 1 : undefined;
     },

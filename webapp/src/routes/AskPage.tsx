@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { useSettings } from '../state/settings';
 import { Chips, LoadingState, Page } from '../components/ui';
 import { stripEmojis } from '../domain/text';
+import { hasRepeatedLetters } from '../domain/answerRules';
 
 export function AskPage() {
   const { t } = useSettings();
@@ -43,19 +44,37 @@ export function AskPage() {
     return <Page title={t('ask')} back><div className="state"><span className="glyph">◉</span><strong>{t('signIn')}</strong></div><button className="primary-button" onClick={() => navigate('/signin', { state: { from: location.pathname + location.search + location.hash } })}>{t('signIn')}</button></Page>;
   }
 
+  const cleanTag = (tag: string) => stripEmojis(tag).trim().replace(/^#/, '').replace(/\s+/g, ' ').slice(0, 40);
   const addTag = (tag: string) => {
-    const clean = stripEmojis(tag).trim();
-    if (clean && !tags.includes(clean) && tags.length < 15) setTags([...tags, clean]);
+    const clean = cleanTag(tag);
+    if (clean && !tags.some((t) => t.toLowerCase() === clean.toLowerCase()) && tags.length < 5) setTags([...tags, clean]);
     setTagInput('');
   };
 
+  const normalizedLink = (() => {
+    const t = link.trim();
+    if (!t) return null;
+    const withScheme = /^https?:\/\//i.test(t) ? t : `https://${t}`;
+    try {
+      const u = new URL(withScheme);
+      return u.hostname.includes('.') && !withScheme.includes(' ') ? withScheme : null;
+    } catch { return null; }
+  })();
+  const titleClean = stripEmojis(title).trim();
+  const bodyClean = stripEmojis(body);
+  const titleProblem = !titleClean ? 'empty' : titleClean.length < 10 ? 'short' : titleClean.length > 120 ? 'long' : hasRepeatedLetters(titleClean) ? 'repeated' : null;
+  const bodyProblem = bodyClean.length > 2000 ? 'long' : hasRepeatedLetters(bodyClean) ? 'repeated' : null;
+  const linkProblem = link.trim() && !normalizedLink ? 'bad' : null;
+  const canPost = !titleProblem && !bodyProblem && !linkProblem && !busy;
+
   const submit = async () => {
+    if (!canPost) return;
     setBusy(true);
     setError(false);
     try {
       const id = await askQuestion({
-        title: stripEmojis(title.trim()), body: stripEmojis(body.trim()), tags,
-        link: link.trim() || null, photoId: cover, anonymous,
+        title: titleClean, body: bodyClean.trim(), tags,
+        link: normalizedLink, photoId: cover, anonymous,
         nickname: state.nickname ?? '',
       });
       navigate(`/question/${id}`, { replace: true });
@@ -75,21 +94,27 @@ export function AskPage() {
       ]} />
 
       {step === 0 && (
-        <form className="form" onSubmit={(e) => { e.preventDefault(); if (title.trim()) setStep(1); }}>
+        <form className="form" onSubmit={(e) => { e.preventDefault(); if (!titleProblem && !bodyProblem && !linkProblem) setStep(1); }}>
           <div className="field">
             <label htmlFor="ask-title">{t('title')}</label>
-            <input id="ask-title" value={title} onChange={(e) => setTitle(e.target.value)} required />
+            <input id="ask-title" value={title} onChange={(e) => setTitle(stripEmojis(e.target.value).slice(0, 120))} maxLength={120} required />
           </div>
           <div className="field">
             <label htmlFor="ask-body">{t('details')}</label>
-            <textarea id="ask-body" value={body} onChange={(e) => setBody(e.target.value)} />
+            <textarea id="ask-body" value={body} onChange={(e) => setBody(stripEmojis(e.target.value).slice(0, 2000))} maxLength={2000} />
           </div>
           <div className="field">
             <label htmlFor="ask-link">{t('link')} ({t('optional')})</label>
             <input id="ask-link" type="url" value={link} onChange={(e) => setLink(e.target.value)} />
           </div>
           <label className="chip"><input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} /> {t('anonymous')}</label>
-          <button type="submit" className="primary-button" disabled={!title.trim()}>{t('next')}</button>
+          {titleProblem === 'short' && <div className="notice" role="status">{t('titleTooShort')}</div>}
+          {titleProblem === 'long' && <div className="notice" role="status">{t('titleTooLong')}</div>}
+          {titleProblem === 'repeated' && <div className="notice" role="status">{t('answerRepeated')}</div>}
+          {bodyProblem === 'long' && <div className="notice" role="status">{t('bodyTooLong')}</div>}
+          {bodyProblem === 'repeated' && <div className="notice" role="status">{t('answerRepeated')}</div>}
+          {linkProblem && <div className="notice" role="status">{t('invalidLink')}</div>}
+          <button type="submit" className="primary-button" disabled={!!titleProblem || !!bodyProblem || !!linkProblem}>{t('next')}</button>
         </form>
       )}
 
@@ -100,7 +125,8 @@ export function AskPage() {
             <input id="tag-input" value={tagInput} onChange={(e) => setTagInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(tagInput); } }} />
           </div>
-          <button type="button" className="secondary-button" onClick={() => addTag(tagInput)}>{t('addTag')}</button>
+          <div className="meta">{tags.length}/5</div>
+          <button type="button" className="secondary-button" disabled={tags.length >= 5} onClick={() => addTag(tagInput)}>{t('addTag')}</button>
           {suggestions.length > 0 && (
             <div className="chips">
               {suggestions.map((tag) => <button key={tag} type="button" className="chip" onClick={() => addTag(tag)}>+ #{tag}</button>)}
@@ -111,7 +137,7 @@ export function AskPage() {
           ))}</div>
           <div className="answer-actions">
             <button type="button" className="secondary-button" onClick={() => setStep(0)}>{t('back')}</button>
-            <button type="button" className="primary-button" onClick={() => setStep(2)}>{t('next')}</button>
+            <button type="button" className="primary-button" disabled={tags.length === 0} onClick={() => setStep(2)}>{t('next')}</button>
           </div>
         </div>
       )}

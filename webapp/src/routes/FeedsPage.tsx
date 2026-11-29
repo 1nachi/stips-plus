@@ -30,7 +30,8 @@ export function FeedsPage() {
     queryKey: ['feed-page', tab, topic, activeFeed?.id, activeFeed?.listKeyLike ?? activeFeed?.tags.join(','), activeFeed?.order, activeFeed?.window, activeFeed?.unansweredOnly, activeFeed?.excluded.join(',')],
     queryFn: async ({ pageParam }) => {
       if (activeFeed) {
-        const lists = await Promise.all(activeFeed.tags.map((tag) => feedPage({ sort: activeFeed.order === 'hot' ? 'hot' : 'new', topic: tag, page: pageParam })));
+        const sort = activeFeed.order === 'hot' ? 'hot' : 'new';
+        const lists = await Promise.all(activeFeed.tags.map((tag) => feedPage({ sort, topic: tag, page: pageParam })));
         const seen = new Set<number>();
         return lists.flat().filter((q) => { if (seen.has(q.id)) return false; seen.add(q.id); return matchesFeed(activeFeed, q); });
       }
@@ -39,7 +40,7 @@ export function FeedsPage() {
     initialPageParam: 1,
     getNextPageParam: (lastPage, allPages, pageParam) => {
       if (lastPage.length === 0) return undefined;
-      const seen = new Set(allPages.flat().map((q) => q.id));
+      const seen = new Set(allPages.slice(0, -1).flat().map((q) => q.id));
       const newCount = lastPage.filter((q) => !seen.has(q.id)).length;
       return newCount > 0 ? pageParam + 1 : undefined;
     },

@@ -6,9 +6,9 @@ import { session } from '../api/session';
 import { useSettings } from '../state/settings';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { blocks } from '../state/blocks';
-import { checkAnswer } from '../domain/answerRules';
+import { checkAnswer, hasRepeatedLetters } from '../domain/answerRules';
 import { exportThreadMarkdown } from '../domain/export';
-import { linkifyText, sanitizeHref } from '../domain/text';
+import { linkifyText, sanitizeHref, stripEmojis } from '../domain/text';
 import { AnswerCard, AuthorLine, Chips, CoverImage, Dialog, EmptyState, ErrorState, LoadingState, Page } from '../components/ui';
 import type { Answer, AnswerRevision, Question } from '../domain/models';
 
@@ -84,6 +84,9 @@ export function QuestionPage() {
   const invalidate = () => {
     void client.invalidateQueries({ queryKey: ['answers', questionId] });
     void client.invalidateQueries({ queryKey: ['question', questionId] });
+    void client.invalidateQueries({ queryKey: ['feed-page'] });
+    void client.invalidateQueries({ queryKey: ['feed'] });
+    void client.invalidateQueries({ queryKey: ['mylist'] });
   };
 
   function validLink(value: string): boolean {
@@ -438,19 +441,35 @@ export function QuestionPage() {
         <Dialog title={t('editQuestion')} onClose={() => setEditQ(null)}>
           <div className="form">
             <h3>{t('editQuestion')}</h3>
-            <div className="field"><label>{t('askTitle')}</label><input value={editQ.title} onChange={(e) => setEditQ({ ...editQ, title: e.target.value })} maxLength={300} /></div>
-            <div className="field"><label>{t('askBody')}</label><textarea value={editQ.body} onChange={(e) => setEditQ({ ...editQ, body: e.target.value })} maxLength={10_000} /></div>
-            <div className="field"><label>{t('askLink')}</label><input value={editQ.link ?? ''} onChange={(e) => setEditQ({ ...editQ, link: e.target.value || null })} /></div>
+            <div className="field"><label htmlFor="edit-q-title">{t('askTitle')}</label><input id="edit-q-title" value={editQ.title} onChange={(e) => setEditQ({ ...editQ, title: stripEmojis(e.target.value).slice(0, 120) })} maxLength={120} /></div>
+            <div className="field"><label htmlFor="edit-q-body">{t('askBody')}</label><textarea id="edit-q-body" value={editQ.body} onChange={(e) => setEditQ({ ...editQ, body: stripEmojis(e.target.value).slice(0, 2000) })} maxLength={2000} /></div>
+            <div className="field"><label htmlFor="edit-q-link">{t('askLink')}</label><input id="edit-q-link" type="url" value={editQ.link ?? ''} onChange={(e) => setEditQ({ ...editQ, link: e.target.value || null })} /></div>
             <div className="field"><label>{t('tags')}</label>
               <div className="chips">{editQ.topics.map((tag) => <button key={tag} type="button" className="chip" onClick={() => setEditQ({ ...editQ, topics: editQ.topics.filter((x) => x !== tag) })}>#{tag} ×</button>)}</div>
               <input value={editQTagQuery} onChange={(e) => setEditQTagQuery(e.target.value)} placeholder={t('addTag')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const clean = e.currentTarget.value.trim(); if (clean && !editQ.topics.includes(clean) && editQ.topics.length < 15) setEditQ({ ...editQ, topics: [...editQ.topics, clean] }); setEditQTagQuery(''); } }} />
               {editQTags.data && editQTags.data.length > 0 && <div className="chips">{editQTags.data.map((tag) => <button key={tag} type="button" className="chip" onClick={() => { if (!editQ.topics.includes(tag) && editQ.topics.length < 15) setEditQ({ ...editQ, topics: [...editQ.topics, tag] }); setEditQTagQuery(''); }}>#{tag}</button>)}</div>}
             </div>
-            {(!editQ.title.trim() || editQ.topics.length === 0) && <div className="notice" role="status">{t('missingFields')}</div>}
-            <div className="answer-actions">
-              <button className="primary-button" type="button" disabled={editQuestionMutation.isPending || !editQ.title.trim() || editQ.topics.length === 0 || editQ.title.length > 300 || editQ.body.length > 10_000} onClick={() => editQuestionMutation.mutate({ ...editQ, title: editQ.title.trim(), body: editQ.body.trim(), link: editQ.link?.trim() || null, topics: editQ.topics.map((x) => x.trim()).filter(Boolean).slice(0, 15) })}>{t('save')}</button>
-              <button className="secondary-button" type="button" onClick={() => setEditQ(null)}>{t('cancel')}</button>
-            </div>
+            {(() => {
+              const titleLen = editQ.title.trim().length;
+              const body = editQ.body;
+              const bodyProblem = body.length > 2000 ? 'tooLong' : hasRepeatedLetters(body) ? 'repeatedLetters' : null;
+              const titleProblem = titleLen < 10 ? 'short' : titleLen > 120 ? 'long' : hasRepeatedLetters(editQ.title) ? 'repeated' : null;
+              const linkProblem = editQ.link?.trim() && !/^https?:\/\/\S+\.\S+/.test(editQ.link.trim()) ? 'link' : null;
+              const disabled = editQuestionMutation.isPending || !!titleProblem || !!bodyProblem || !!linkProblem || editQ.topics.length === 0;
+              return <>
+                {titleProblem === 'short' && <div className="notice" role="status">{t('titleTooShort')}</div>}
+                {titleProblem === 'long' && <div className="notice" role="status">{t('titleTooLong')}</div>}
+                {titleProblem === 'repeated' && <div className="notice" role="status">{t('answerRepeated')}</div>}
+                {bodyProblem === 'tooLong' && <div className="notice" role="status">{t('bodyTooLong')}</div>}
+                {bodyProblem === 'repeatedLetters' && <div className="notice" role="status">{t('answerRepeated')}</div>}
+                {linkProblem && <div className="notice" role="status">{t('invalidLink')}</div>}
+                {editQ.topics.length === 0 && <div className="notice" role="status">{t('missingFields')}</div>}
+                <div className="answer-actions">
+                  <button className="primary-button" type="button" disabled={disabled} onClick={() => editQuestionMutation.mutate({ ...editQ, title: editQ.title.trim(), body: editQ.body.trim(), link: editQ.link?.trim() || null, topics: editQ.topics.map((x) => x.trim()).filter(Boolean).slice(0, 15) })}>{t('save')}</button>
+                  <button className="secondary-button" type="button" onClick={() => setEditQ(null)}>{t('cancel')}</button>
+                </div>
+              </>;
+            })()}
           </div>
         </Dialog>
       )}
